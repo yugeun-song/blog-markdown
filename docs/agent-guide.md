@@ -26,8 +26,13 @@ Posts for vmfault.dev, rendered by the private `blog` repo, which mounts this on
 
 ## References
 
-- Every post that cites sources ends with them, written as GFM footnotes: a marker `[^n]` right after the claim, before the sentence's period, and the definition `[^n]: ...` at the end of `index.md`, in number order. The label is the reference's number in order of first citation, so the first source cited is `[^1]`; the build fails on a label out of that order, so renumber every label after inserting or moving a citation. Write a `## References` heading right before the definitions. The build shows each marker as a clickable `[n]` (`#ref-n`) and lists the entries under that heading, which takes no section number, each opening with a plain `[n]`; it fails when a post with footnotes has no heading right before them.
-- One entry per work, as in IEEE style, and a citation is always a bare `[^n]`. The place inside the work goes in the prose, in parentheses next to the claim and linked to that place: a section as `([RFC 9542 3절](https://www.rfc-editor.org/rfc/rfc9542.html#section-3))` (the `.html` page, since `/rfc/rfcN` now redirects to an info page without section anchors), source code as its file and line `path:line`, linked to that line of the cited commit on git.kernel.org (`#nLINE`), then the function, structure or macro when the sentence does not name it, as in `리눅스 브리지([`net/bridge/br_input.c:347`](…#n347), `br_handle_frame()`)는`. Places from two sources in one spot share the parentheses, separated by a semicolon. Check every link in Chrome.
+- Write citations as GFM footnotes. Put `[^n]` after the claim and before
+  the period. Number the labels in order of first citation, starting at
+  `[^1]`. End `index.md` with a `## References` heading and the footnote
+  definitions (`[^n]: ...`) in number order. Renumber the labels after
+  inserting or moving a citation. The build rejects a missing heading
+  or out-of-order labels.
+- One entry per work, as in IEEE style, and a citation is always a bare `[^n]`. The place inside the work goes in the prose, in parentheses next to the claim and linked to that place: a section as `([RFC 9542 3절](https://www.rfc-editor.org/rfc/rfc9542.html#section-3))` (the `.html` page, since `/rfc/rfcN` now redirects to an info page without section anchors), source code as its file and line `path:line`, linked to that line of the cited commit on git.kernel.org (`#nLINE`), then the function, structure or macro when the sentence does not name it, as in `리눅스 브리지([`net/bridge/br_input.c:347`](…#n347), `br_handle_frame()`)는`. Places from two sources in one spot share the parentheses, separated by a semicolon.
 - Cite a source only for what was actually taken from it, after reading the passage. A plausible source for a claim is not a citation. A claim no read source states is restated, cut, or left uncited, never given a borrowed reference.
 - Primary sources only: standards and registries (IEEE, IETF RFCs, IEEE RA listings), the kernel at the tags the Code section names, glibc and other project sources. Never blogs, wikis, forums or Q&A sites. When a standard cannot be read, verify the claim in equivalent professional sources, such as its working group's public drafts and revision requests, its standards body's interpretations and the registries, and cite those; tell the user when none states it.
 - Entries follow IEEE style: authors or organization, the title in quotes and linked to the source, document number and year. A kernel or glibc entry is the release, `commit` and its first 12 hexadecimal digits, linked to the source tree at that commit; the files go in the citations.
@@ -35,7 +40,13 @@ Posts for vmfault.dev, rendered by the private `blog` repo, which mounts this on
 
 ## Captions
 
-The build puts a numbered caption under each object, counted per kind in document order: 인용 for `source-ref` excerpts, 예제 for code fences, 사진 for an image alone in its paragraph, 표 for tables and ` ```text-table ` figures, 다이어그램 for memory and struct-chain diagrams and raw `<svg>`. Shell, log and `text` fences get no number. To change a kind, put `<!-- caption kind="graph" -->` on the line right before the object; the kinds are `citation`, `example`, `photo`, `graph`, `table`, `diagram` and `none`. Writing an object's caption in the prose, as in 다이어그램 2는 or 표 1과, links the mention to that object. A counter after the number (표 2개, 사진 3장) keeps it plain text. The build cannot tell when an object added above shifts the numbers, so recheck every mention after inserting one.
+Use the generated caption when referring to a numbered object in prose
+(for example, 다이어그램 2는 or 표 1과). A count such as 표 2개 stays plain text.
+Shell, log and `text` fences have no number. To override the default kind, put
+`<!-- caption kind="graph" -->` directly above it. Allowed kinds are
+`citation`, `example`, `photo`, `graph`, `table`, `diagram` and `none`.
+Recheck every mention after inserting, moving or removing a numbered object
+because its number can change.
 
 ## Math
 
