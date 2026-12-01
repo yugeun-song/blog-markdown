@@ -135,7 +135,9 @@ Kernel hacking 메뉴 하위에 `Tracers` 항목이 보인다. 이 항목 자체
 
 ![Tracers 메뉴 내부의 ftrace 관련 옵션들](./tracers.png)
 
-메뉴에는 `CONFIG_*` 이름 대신 `kernel/trace/Kconfig`의 prompt 문자열이 라벨로 보인다. 위에서 적은 `CONFIG_FUNCTION_TRACER`는 `Kernel Function Tracer`, `CONFIG_FUNCTION_GRAPH_TRACER`는 그 아래에 들여쓴 `Kernel Function Graph Tracer`이다. `CONFIG_DYNAMIC_FTRACE`는 prompt가 없으므로 이 메뉴에 없다. 두 항목 앞의 `-*-`는 다른 옵션이 `select`로 켜 둔 항목이라는 표시이다. 이 설정에서는 `Trace max stack`(`CONFIG_STACK_TRACER`)이 `CONFIG_FUNCTION_TRACER`를, `Kernel Function Probe (fprobe)`(`CONFIG_FPROBE`)가 `CONFIG_FUNCTION_GRAPH_TRACER`를 `select`한다. 이런 항목은 `select`한 옵션을 먼저 꺼야 끌 수 있다.
+메뉴에는 `CONFIG_*` 이름 대신 `kernel/trace/Kconfig`의 prompt 문자열이 라벨로 보인다. 위에서 적은 `CONFIG_FUNCTION_TRACER`는 `Kernel Function Tracer`, `CONFIG_FUNCTION_GRAPH_TRACER`는 그 아래에 들여쓴 `Kernel Function Graph Tracer`이다. `CONFIG_DYNAMIC_FTRACE`는 prompt가 없으므로 이 메뉴에 없다.
+
+두 항목 앞의 `-*-`는 다른 옵션이 `select`로 켜 둔 항목이라는 표시이다. 이 설정에서는 `Trace max stack`(`CONFIG_STACK_TRACER`)이 `CONFIG_FUNCTION_TRACER`를, `Kernel Function Probe (fprobe)`(`CONFIG_FPROBE`)가 `CONFIG_FUNCTION_GRAPH_TRACER`를 `select`한다. 이런 항목은 `select`한 옵션을 먼저 꺼야 끌 수 있다.
 
 `make menuconfig` 같은 대화형 인터페이스를 거치지 않고 `CONFIG_*` 값을 설정하는 방법도 여러 가지 있다. 그 방법들을 이해하려면 우선 옵션이 어디에 어떻게 저장되어 있는지부터 짚어야 한다.
 
@@ -224,9 +226,13 @@ make -j$(nproc) ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- O=../build LLVM=1 V=
 
 ## 빌드 Makefile의 위치와 구성
 
-지금까지 등장한 `make defconfig`, `make x86_64_defconfig`, `make menuconfig`, `make olddefconfig` 같은 명령들은 사실 커널을 빌드하지 않는다. 이들은 **config target**으로 분류되며, `.config` 파일을 만들거나 수정하고 그 자리에서 종료한다. vmlinux도, `.o` 파일 하나도 만들어지지 않는다. 실제 컴파일·링크는 별도의 **build target**을 호출해야 비로소 일어난다. `make` (인자 없음 = `make all`), `make vmlinux`, `make modules`, `make Image` / `make bzImage`, 또는 `make kernel/trace/`처럼 서브 디렉토리만 빌드하는 명령이 여기 해당한다.
+지금까지 등장한 `make defconfig`, `make x86_64_defconfig`, `make menuconfig`, `make olddefconfig` 같은 명령들은 사실 커널을 빌드하지 않는다. 이들은 **config target**으로 분류되며, `.config` 파일을 만들거나 수정하고 그 자리에서 종료한다. vmlinux도, `.o` 파일 하나도 만들어지지 않는다.
 
-또 한 가지 짚어둘 점은 **Makefile 자체는 어디에서도 새로 생성되지 않는다**는 사실이다. 최상위 `Makefile`부터 `kernel/trace/Makefile` 같은 서브 디렉토리 Makefile까지 모두 git으로 관리되는 정적 소스 파일이다. config target이 갱신하는 것은 `.config` 한 파일뿐이고, 그로부터 빌드 시점에 자동 파생되는 것은 `include/config/auto.conf` (Makefile이 `include`함)와 `include/generated/autoconf.h` (C 코드의 `#ifdef CONFIG_*`가 참조함) 둘뿐이다. Makefile의 `obj-$(CONFIG_FOO)` 라인에서 `$(CONFIG_FOO)`는 변수 참조이며, `auto.conf`가 include되기 전에는 모두 빈 문자열이지만 include된 뒤에는 `y` / `m` / 빈 값으로 채워져 `obj-y += ...` / `obj-m += ...` / (해당 라인 무시)로 평가된다.
+실제 컴파일·링크는 별도의 **build target**을 호출해야 비로소 일어난다. `make` (인자 없음 = `make all`), `make vmlinux`, `make modules`, `make Image` / `make bzImage`, 또는 `make kernel/trace/`처럼 서브 디렉토리만 빌드하는 명령이 여기 해당한다.
+
+또 한 가지 짚어둘 점은 **Makefile 자체는 어디에서도 새로 생성되지 않는다**는 사실이다. 최상위 `Makefile`부터 `kernel/trace/Makefile` 같은 서브 디렉토리 Makefile까지 모두 git으로 관리되는 정적 소스 파일이다. config target이 갱신하는 것은 `.config` 한 파일뿐이고, 그로부터 빌드 시점에 자동 파생되는 것은 `include/config/auto.conf` (Makefile이 `include`함)와 `include/generated/autoconf.h` (C 코드의 `#ifdef CONFIG_*`가 참조함) 둘뿐이다.
+
+Makefile의 `obj-$(CONFIG_FOO)` 라인에서 `$(CONFIG_FOO)`는 변수 참조이며, `auto.conf`가 include되기 전에는 모두 빈 문자열이지만 include된 뒤에는 `y` / `m` / 빈 값으로 채워져 `obj-y += ...` / `obj-m += ...` / (해당 라인 무시)로 평가된다.
 
 이 정적 Makefile들이 어떤 구조로 배치되어 있는지를 본다. 커널 빌드 시스템은 하나의 거대 Makefile이 아니라, 디렉토리마다 자리 잡은 작은 Makefile / Kbuild들의 재귀 구조로 동작한다.
 
@@ -434,7 +440,9 @@ cat /sys/kernel/tracing/trace
 
 세 조합 모두 유효한 사용 패턴이며, 시나리오에 맞춰 골라 쓰는 도구일 뿐 우열 관계가 아니다.
 
-`current_tracer`를 `function` 또는 `function_graph`로 두면서 함수는 하나도 추적하지 않고 이벤트만 잡으려고, `set_ftrace_filter`에 어떤 함수도 매칭되지 않는 패턴(예: `echo 'zzz_no_such_function' > set_ftrace_filter`)을 쓰는 방법을 떠올릴 수 있다. 그러나 이 방법은 **통하지 않는다.** 커널은 매칭이 0건인 패턴의 쓰기를 `Invalid argument`로 거부한다. 그런데 `>`는 기존 필터를 버리고 빈 필터에서 시작하므로, 쓰기가 실패한 채 파일이 닫히면 빈 필터가 그대로 적용된다. 결과는 의도와 정반대로 모든 함수를 추적하는 상태이다. 이벤트만 잡을 때의 표준은 `current_tracer = nop`이며, 앞서 서술한 이벤트만 추적 대상으로 설정하는 케이스가 바로 그것이다.
+`current_tracer`를 `function` 또는 `function_graph`로 두면서 함수는 하나도 추적하지 않고 이벤트만 잡으려고, `set_ftrace_filter`에 어떤 함수도 매칭되지 않는 패턴(예: `echo 'zzz_no_such_function' > set_ftrace_filter`)을 쓰는 방법을 떠올릴 수 있다. 그러나 이 방법은 **통하지 않는다.** 커널은 매칭이 0건인 패턴의 쓰기를 `Invalid argument`로 거부한다.
+
+그런데 `>`는 기존 필터를 버리고 빈 필터에서 시작하므로, 쓰기가 실패한 채 파일이 닫히면 빈 필터가 그대로 적용된다. 결과는 의도와 정반대로 모든 함수를 추적하는 상태이다. 이벤트만 잡을 때의 표준은 `current_tracer = nop`이며, 앞서 서술한 이벤트만 추적 대상으로 설정하는 케이스가 바로 그것이다.
 
 문제는 이 세 가지 어디에도 속하지 않는 경우이다.
 
@@ -455,7 +463,9 @@ cat /sys/kernel/tracing/trace
 - `*_read`: `_read`로 끝나는 모든 함수.
 - `*open*`: 이름 어디에든 `open`이 포함된 모든 함수.
 
-`vfs_` prefix가 의미하는 것은 추적하고 싶은 호출 계층의 위치다. 리눅스의 파일 I/O 경로는 대략 `사용자 코드 → syscall (sys_read 등) → VFS (vfs_read 등) → 파일시스템별 구현 (ext4_file_read_iter, btrfs_file_read_iter 등) → 블록 계층`의 순서를 거치는데, 이 중 VFS 계층은 모든 파일시스템이 공유하는 추상 진입점이고, `vfs_read`, `vfs_write`, `vfs_open` 같은 주요 진입 함수가 `vfs_`로 시작한다. 따라서 `vfs_*` 한 패턴이면 파일시스템 종류와 무관하게 이 진입 함수들을 단일 시야에서 볼 수 있다. 다만 VFS 함수가 모두 `vfs_`로 시작하지는 않으므로, 이 패턴이 파일 I/O 경로 전부를 잡지는 않는다. ext4만 보고 싶다면 `ext4_*`, 네트워크 송신 경로를 보고 싶다면 `__dev_queue_xmit*`처럼 prefix만 바꾸면 그 계층으로 옮겨갈 수 있다.
+`vfs_` prefix가 의미하는 것은 추적하고 싶은 호출 계층의 위치다. 리눅스의 파일 I/O 경로는 대략 `사용자 코드 → syscall (sys_read 등) → VFS (vfs_read 등) → 파일시스템별 구현 (ext4_file_read_iter, btrfs_file_read_iter 등) → 블록 계층`의 순서를 거치는데, 이 중 VFS 계층은 모든 파일시스템이 공유하는 추상 진입점이고, `vfs_read`, `vfs_write`, `vfs_open` 같은 주요 진입 함수가 `vfs_`로 시작한다. 따라서 `vfs_*` 한 패턴이면 파일시스템 종류와 무관하게 이 진입 함수들을 단일 시야에서 볼 수 있다.
+
+다만 VFS 함수가 모두 `vfs_`로 시작하지는 않으므로, 이 패턴이 파일 I/O 경로 전부를 잡지는 않는다. ext4만 보고 싶다면 `ext4_*`, 네트워크 송신 경로를 보고 싶다면 `__dev_queue_xmit*`처럼 prefix만 바꾸면 그 계층으로 옮겨갈 수 있다.
 
 따옴표(`''`)는 셸의 glob 확장을 차단하기 위한 것이다. 따옴표 없이 `echo vfs_* > set_ftrace_filter`라고 쓰면 셸이 현재 디렉토리에서 `vfs_`로 시작하는 파일을 찾으려 시도하고, 일치하는 파일이 있으면 그 파일 이름들이, 없으면 (셸의 `nullglob` 설정에 따라) 빈 문자열이나 패턴 그대로가 ftrace에 전달된다. ftrace가 자체적으로 glob 매칭을 해야 하므로 셸에는 리터럴 문자열을 그대로 넘기는 것이 안전하다.
 
@@ -655,7 +665,9 @@ keep_resched:
 }
 ```
 
-함수 시그니처 `static void __sched notrace __schedule(int sched_mode)`가 함수 추적기의 hook 지점에 해당하며, 함수 후반부의 `trace_sched_switch(preempt, prev, next, prev_state);` 호출이 sched_switch tracepoint가 fire되는 자리이다. 두 줄 사이에는 IRQ 비활성, RCU note, rq 락 획득, clock update, `prev->__state` 로드, `pick_next_task`, resched 플래그 정리에 이르는 100줄이 넘는 "스케줄링 결정" 로직이 끼어 있다. `__schedule` 진입을 hook해서 얻는 정보(함수가 호출되었다는 사실 자체)와 sched_switch 이벤트를 hook해서 얻는 정보(결정이 실행으로 옮겨지기 직전의 한 점)는 같은 함수 안에서 일어나지만 시점도 의미도 다르다. 함수 안에서 이벤트의 위치를 결정한 것은 커널 개발자이며, 이러한 자유도가 tracepoint 추적의 가치이다.
+함수 시그니처 `static void __sched notrace __schedule(int sched_mode)`가 함수 추적기의 hook 지점에 해당하며, 함수 후반부의 `trace_sched_switch(preempt, prev, next, prev_state);` 호출이 sched_switch tracepoint가 fire되는 자리이다. 두 줄 사이에는 IRQ 비활성, RCU note, rq 락 획득, clock update, `prev->__state` 로드, `pick_next_task`, resched 플래그 정리에 이르는 100줄이 넘는 "스케줄링 결정" 로직이 끼어 있다.
+
+`__schedule` 진입을 hook해서 얻는 정보(함수가 호출되었다는 사실 자체)와 sched_switch 이벤트를 hook해서 얻는 정보(결정이 실행으로 옮겨지기 직전의 한 점)는 같은 함수 안에서 일어나지만 시점도 의미도 다르다. 함수 안에서 이벤트의 위치를 결정한 것은 커널 개발자이며, 이러한 자유도가 tracepoint 추적의 가치이다.
 
 이렇게 코드의 특정 줄에 `trace_<event>(...)`를 심어 두는 발상은, 디버깅에서 관심 있는 줄에 `printf`를 끼워 넣는 것과 유사하다. 함수가 호출되었다는 사실이 아니라 "이 줄을 지났고 그때 상태가 이러했다"를 보려고, 보고 싶은 바로 그 자리에 관측점을 두기 때문이다. 차이는 비용과 형식에 있다. `printf`는 늘 실행되고 출력이 비정형 문자열이지만, tracepoint는 소스에 박혀 있어도 켜기 전에는 거의 비용 없이 잠들어 있다가 켤 때만 정해진 인자를 정형화된 방식으로 ring buffer에 남긴다. 요컨대 소스에 미리 심어 두되 평소에는 꺼져 있고 런타임에 켜고 끄는, 출력이 구조화된 `printf`인 셈이다.
 
@@ -722,9 +734,17 @@ SYM_INNER_LABEL(ftrace_caller_end, SYM_L_GLOBAL)
 SYM_FUNC_END(ftrace_caller);
 ```
 
-x86_64 빌드에서 컴파일러는 모든 추적 가능 함수의 진입부에 `call __fentry__`를 emit한다. 이 명령을 심는 플래그의 출처는 빌드 시스템에서 그대로 추적할 수 있다. 최상위 `Makefile`은 `CONFIG_FUNCTION_TRACER=y`일 때 `CC_FLAGS_FTRACE := -pg`를 기본값으로 잡고, `CONFIG_HAVE_FENTRY=y`면 거기에 `-mfentry`를 덧붙인다. x86은 `arch/x86/Kconfig`의 `select HAVE_FENTRY if X86_64 || DYNAMIC_FTRACE`로 64비트 빌드에서 항상 이 경로를 탄다. `-pg` 단독으로는 profiling 호출이 함수 프롤로그 뒤에 들어가지만, `-mfentry`가 그 호출을 프롤로그보다 앞으로 끌어올린다. 위 코드의 진입 심볼이 `__fentry__`인 것은 이 플래그 때문이다.
+x86_64 빌드에서 컴파일러는 모든 추적 가능 함수의 진입부에 `call __fentry__`를 emit한다. 이 명령을 심는 플래그의 출처는 빌드 시스템에서 그대로 추적할 수 있다. 최상위 `Makefile`은 `CONFIG_FUNCTION_TRACER=y`일 때 `CC_FLAGS_FTRACE := -pg`를 기본값으로 잡고, `CONFIG_HAVE_FENTRY=y`면 거기에 `-mfentry`를 덧붙인다. x86은 `arch/x86/Kconfig`의 `select HAVE_FENTRY if X86_64 || DYNAMIC_FTRACE`로 64비트 빌드에서 항상 이 경로를 탄다.
 
-이렇게 emit된 `call __fentry__` 자리(`arch/x86/include/asm/ftrace.h`의 `MCOUNT_INSN_SIZE` = 5바이트)는 부팅 과정에서 모두 NOP로 패치되어 평소에는 오버헤드가 없고, ftrace가 특정 함수에 대해 활성화될 때만 그 자리가 다시 `call`로 패치된다. 호출 대상은 그 함수에 붙은 `ftrace_ops`의 수로 정해진다. 하나뿐이면 커널은 위 `ftrace_caller`를 `ftrace_caller_end`까지 복사해 그 ops 전용 trampoline을 만들고, 그 trampoline이 ops의 callback(function tracer라면 `function_trace_call()`)을 바로 부른다. 여럿이면 `ftrace_caller`를 부르고, `ftrace_call` 자리의 `arch_ftrace_ops_list_func()`가 ops 목록을 순회한다. 레지스터 전체를 저장해야 하는 ops라면 두 경우 모두 `ftrace_caller` 대신 `ftrace_regs_caller`가 그 역할을 맡는다. v6.18.58 x86_64 VM에서 `vfs_read`에 function tracer만 걸면 그 자리가 `call 0xffffffffc0000000`(trampoline)이 되고, 다른 instance가 같은 함수를 함께 추적하면 `call ftrace_caller`로 바뀐다. 이것이 앞서 다룬 `CONFIG_DYNAMIC_FTRACE=y`의 핵심, 곧 "비활성화된 함수의 진입부에는 NOP만 남아 있어 오버헤드가 0에 가깝고, 활성화될 때만 호출 분기 명령으로 살아난다"의 실제 모습이다. 한 가지 덧붙이면, 5바이트 명령 하나를 바꾸는 일조차 다른 CPU가 그 중간 바이트를 실행하고 있을 수 있어 단순 메모리 쓰기로는 안전하지 않다. 그래서 `arch/x86/kernel/ftrace.c`는 breakpoint 기반의 `smp_text_poke_batch_add()` / `smp_text_poke_single()` 인프라로 이 자리를 바꾼다.
+`-pg` 단독으로는 profiling 호출이 함수 프롤로그 뒤에 들어가지만, `-mfentry`가 그 호출을 프롤로그보다 앞으로 끌어올린다. 위 코드의 진입 심볼이 `__fentry__`인 것은 이 플래그 때문이다.
+
+이렇게 emit된 `call __fentry__` 자리(`arch/x86/include/asm/ftrace.h`의 `MCOUNT_INSN_SIZE` = 5바이트)는 부팅 과정에서 모두 NOP로 패치되어 평소에는 오버헤드가 없고, ftrace가 특정 함수에 대해 활성화될 때만 그 자리가 다시 `call`로 패치된다.
+
+호출 대상은 그 함수에 붙은 `ftrace_ops`의 수로 정해진다. 하나뿐이면 커널은 위 `ftrace_caller`를 `ftrace_caller_end`까지 복사해 그 ops 전용 trampoline을 만들고, 그 trampoline이 ops의 callback(function tracer라면 `function_trace_call()`)을 바로 부른다. 여럿이면 `ftrace_caller`를 부르고, `ftrace_call` 자리의 `arch_ftrace_ops_list_func()`가 ops 목록을 순회한다. 레지스터 전체를 저장해야 하는 ops라면 두 경우 모두 `ftrace_caller` 대신 `ftrace_regs_caller`가 그 역할을 맡는다.
+
+v6.18.58 x86_64 VM에서 `vfs_read`에 function tracer만 걸면 그 자리가 `call 0xffffffffc0000000`(trampoline)이 되고, 다른 instance가 같은 함수를 함께 추적하면 `call ftrace_caller`로 바뀐다. 이것이 앞서 다룬 `CONFIG_DYNAMIC_FTRACE=y`의 핵심, 곧 "비활성화된 함수의 진입부에는 NOP만 남아 있어 오버헤드가 0에 가깝고, 활성화될 때만 호출 분기 명령으로 살아난다"의 실제 모습이다.
+
+한 가지 덧붙이면, 5바이트 명령 하나를 바꾸는 일조차 다른 CPU가 그 중간 바이트를 실행하고 있을 수 있어 단순 메모리 쓰기로는 안전하지 않다. 그래서 `arch/x86/kernel/ftrace.c`는 breakpoint 기반의 `smp_text_poke_batch_add()` / `smp_text_poke_single()` 인프라로 이 자리를 바꾼다.
 
 ### arm64에서는 어떻게 hook되는가
 
@@ -757,7 +777,9 @@ SYM_CODE_START(ftrace_caller)
 
 arm64 빌드에서는 컴파일러가 모든 추적 가능 함수의 진입부에 **NOP 두 개** (`-fpatchable-function-entry=2`)를 미리 끼워 둔다. x86의 `-mfentry`가 "호출 명령을 emit해 두고 부팅 시 NOP로 바꾸는" 방식이라면, arm64는 처음부터 NOP를 emit한다. 이 NOP들은 `ftrace_init_nop()`과 `ftrace_make_call()`을 거쳐 `MOV X9, LR; BL ftrace_caller`로 동적 패치되어, 함수가 호출되는 매 순간 `ftrace_caller`로 분기된다. `BL`은 반환 주소를 항상 LR(x30)에 덮어쓰므로, 호출자의 원래 반환 주소를 잃지 않기 위한 `MOV X9, LR` 한 명령이 앞에 붙는다.
 
-플래그의 진실 원본은 `arch/arm64/Makefile`이다. `CONFIG_DYNAMIC_FTRACE_WITH_CALL_OPS=y`면 `-fpatchable-function-entry=4,2`, 그 외 `CONFIG_DYNAMIC_FTRACE_WITH_ARGS=y`면 `=2`를 쓴다. `4,2`는 NOP 네 개 중 두 개를 함수 심볼 **앞**에 배치한다는 뜻으로, 그 8바이트 자리에 해당 callsite가 쓸 `ftrace_ops` 포인터 리터럴이 저장된다. 위 발췌의 주석 바로 아래에서 `ftrace_caller`가 `bic x11, x30, 0x7`로 정렬을 맞춰 이 리터럴을 읽어 들인다 (`arch/arm64/kernel/entry-ftrace.S`의 `CONFIG_DYNAMIC_FTRACE_WITH_CALL_OPS` 분기). 앞서 "커널에 ftrace 활성화하기" 절의 `.config` 발췌에 있던 `CONFIG_DYNAMIC_FTRACE_WITH_CALL_OPS=y`가 바로 이 모드이다.
+플래그의 진실 원본은 `arch/arm64/Makefile`이다. `CONFIG_DYNAMIC_FTRACE_WITH_CALL_OPS=y`면 `-fpatchable-function-entry=4,2`, 그 외 `CONFIG_DYNAMIC_FTRACE_WITH_ARGS=y`면 `=2`를 쓴다. `4,2`는 NOP 네 개 중 두 개를 함수 심볼 **앞**에 배치한다는 뜻으로, 그 8바이트 자리에 해당 callsite가 쓸 `ftrace_ops` 포인터 리터럴이 저장된다.
+
+위 발췌의 주석 바로 아래에서 `ftrace_caller`가 `bic x11, x30, 0x7`로 정렬을 맞춰 이 리터럴을 읽어 들인다 (`arch/arm64/kernel/entry-ftrace.S`의 `CONFIG_DYNAMIC_FTRACE_WITH_CALL_OPS` 분기). 앞서 "커널에 ftrace 활성화하기" 절의 `.config` 발췌에 있던 `CONFIG_DYNAMIC_FTRACE_WITH_CALL_OPS=y`가 바로 이 모드이다.
 
 패치 자체는 x86보다 단순하다. 바꿔야 하는 것이 4바이트 정렬된 명령 하나(NOP ↔ `BL`)뿐이어서, `arch/arm64/kernel/ftrace.c`의 `ftrace_modify_code()`가 주석 그대로 단일 명령 교체("Replace a single instruction")로 끝난다. x86처럼 breakpoint를 거칠 필요가 없다.
 
@@ -820,7 +842,9 @@ RISC-V의 직접 분기 명령 `jal`은 ±1 MB까지밖에 닿지 않아, 커널
 
 주석의 도식이 보여주듯 빌드 직후 함수 진입부의 8바이트는 NOP이다. 부팅 중 `arch/riscv/kernel/ftrace.c`의 `ftrace_init_nop()`이 앞 4바이트에 `auipc t0` 명령을 쓰고, ftrace는 이후 이 `auipc`를 건드리지 않는다. 추적을 켜면 `ftrace_make_call()`이 뒤 4바이트에 `jalr t0` 명령을 쓰고, 끄면 `ftrace_make_nop()`이 그 자리에 4바이트 NOP 명령 `RISCV_INSN_NOP4`(`0x00000013`)를 쓴다. 위 발췌에서 `MCOUNT_INSN_SIZE`가 4인 것도 패치 단위가 `jalr` 명령 하나이기 때문이다.
 
-NOP 자리를 예약하는 플래그는 `arch/riscv/Makefile`에 있다. `CONFIG_DYNAMIC_FTRACE=y`일 때 `CONFIG_RISCV_ISA_C=y` (압축 명령 확장) 빌드면 `-fpatchable-function-entry=8,4`, 아니면 `=4,2`를 고른다. C 확장 빌드에서는 컴파일러가 NOP를 2바이트 압축형으로 emit하므로, 같은 바이트 수를 확보하려면 개수가 두 배여야 하기 때문이다. 어느 쪽이든 NOP 16바이트 가운데 8바이트는 arm64의 `4,2`처럼 함수 심볼 **앞**에 놓이고, 나머지 8바이트가 함수 진입부의 `auipc` + `jalr` 자리가 된다. `CONFIG_DYNAMIC_FTRACE_WITH_CALL_OPS=y`면 ftrace가 심볼 앞 8바이트에 그 callsite가 쓸 `ftrace_ops` 포인터를 써 둔다.
+NOP 자리를 예약하는 플래그는 `arch/riscv/Makefile`에 있다. `CONFIG_DYNAMIC_FTRACE=y`일 때 `CONFIG_RISCV_ISA_C=y` (압축 명령 확장) 빌드면 `-fpatchable-function-entry=8,4`, 아니면 `=4,2`를 고른다. C 확장 빌드에서는 컴파일러가 NOP를 2바이트 압축형으로 emit하므로, 같은 바이트 수를 확보하려면 개수가 두 배여야 하기 때문이다.
+
+어느 쪽이든 NOP 16바이트 가운데 8바이트는 arm64의 `4,2`처럼 함수 심볼 **앞**에 놓이고, 나머지 8바이트가 함수 진입부의 `auipc` + `jalr` 자리가 된다. `CONFIG_DYNAMIC_FTRACE_WITH_CALL_OPS=y`면 ftrace가 심볼 앞 8바이트에 그 callsite가 쓸 `ftrace_ops` 포인터를 써 둔다.
 
 호출 쌍이 `ra`가 아닌 `t0`를 쓰는 데에도 이유가 있다. arm64의 `BL`은 링크 레지스터가 LR로 고정이라 원래 반환 주소를 살리는 `MOV X9, LR`이 따로 필요했지만, RISC-V의 `jalr`은 반환 주소를 받을 레지스터를 명령 안에서 고를 수 있다. 진입부의 `jalr` 명령은 반환 주소를 `t0`에 받으므로, 호출자의 `ra`를 건드리지 않은 채 `ftrace_caller`로 들어간다.
 
@@ -1264,7 +1288,9 @@ DURATION은 진입 시각과 탈출 시각의 차이를 그대로 잰 값이라,
 
 여기에 측정 대상 명령을 특정 CPU에 붙박아 두려면 `taskset -c 0 <command>`로 그 CPU에 고정해 실행하면 된다. 위 `function_graph` 예시도 측정에 쓴 셸을 CPU 0에 고정한 뒤 CPU 0의 버퍼만 떼어 본 것이다. 이 글의 VM에는 `taskset`이 없어, cgroup v2의 `cpuset.cpus`에 `0`을 써서 고정했다. 그래서 모든 줄이 `0)`으로 시작하고, 들여쓰기 트리가 한눈에 읽힌다.
 
-`function_graph`에서 tracepoint 이벤트가 함께 켜져 있을 때는 출력 형식이 또 한 번 달라진다. 이벤트는 `function` tracer처럼 평면적인 한 줄이 아니라, 발생한 시점의 호출 깊이에 맞춰 `/* event_name: payload */` 형식의 주석으로 트리 안에 박힌다. 이 처리는 `kernel/trace/trace_functions_graph.c`의 `print_graph_comment()`가 담당하며, `TRACE_GRAPH_ENT`·`TRACE_GRAPH_RET`(및 `TRACE_FN`·`TRACE_STACK`)를 제외한 나머지 entry가 이 경로로 렌더링된다. 아래 실제 출력에서는 추적 대상 함수(`do_sys_openat2`) 바깥에서 일어난 `sched_switch`가 깊이 0에 주석으로 찍히고, function_graph가 task 전환을 표시하는 `---- prev => next ----` 구분선이 함께 출력된다. 반면 `sys_openat` 이벤트는 마침 `openat` 시스템 콜 진입 직후에 fire되어 그 호출의 `do_sys_openat2()` 트리 바로 앞에 자리한다.
+`function_graph`에서 tracepoint 이벤트가 함께 켜져 있을 때는 출력 형식이 또 한 번 달라진다. 이벤트는 `function` tracer처럼 평면적인 한 줄이 아니라, 발생한 시점의 호출 깊이에 맞춰 `/* event_name: payload */` 형식의 주석으로 트리 안에 박힌다. 이 처리는 `kernel/trace/trace_functions_graph.c`의 `print_graph_comment()`가 담당하며, `TRACE_GRAPH_ENT`·`TRACE_GRAPH_RET`(및 `TRACE_FN`·`TRACE_STACK`)를 제외한 나머지 entry가 이 경로로 렌더링된다.
+
+아래 실제 출력에서는 추적 대상 함수(`do_sys_openat2`) 바깥에서 일어난 `sched_switch`가 깊이 0에 주석으로 찍히고, function_graph가 task 전환을 표시하는 `---- prev => next ----` 구분선이 함께 출력된다. 반면 `sys_openat` 이벤트는 마침 `openat` 시스템 콜 진입 직후에 fire되어 그 호출의 `do_sys_openat2()` 트리 바로 앞에 자리한다.
 
 ```text
  0)               |  /* sched_switch: prev_comm=sh prev_pid=82 prev_prio=120 prev_state=S ==> next_comm=sh next_pid=90 next_prio=120 */

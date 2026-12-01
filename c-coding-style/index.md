@@ -5514,7 +5514,9 @@ static int copy_file(FILE *mut_dst, FILE *mut_src, unsigned char *mut_buffer,
 
 `inline`은 실행 시간이 짧은 코드 조각에 붙일지 검토한다. 여러 곳에서 되풀이해 쓰지만 독립된 함수로 이름을 붙이기는 어색하고, 매크로로 쓰기에는 문법, 코드 탐색과 읽기, IDE의 코드 분석 같은 면에서 아쉬운 조각이 그 대상이다. 줄 수가 적어도 실행 시간이 긴 함수에는 붙이지 않는다. 실제로 인라인할지는 컴파일러가 정한다.
 
-형태는 `static inline`을 기본으로 하되, `static`을 강제하지는 않는다. `static` 없이 `inline`만 붙인 함수의 정의는 C99 §6.7.4 ¶6에 따라 inline definition이다. 이 정의만으로는 external definition이 생기지 않는다. 따라서, 이런 함수는 `.c` 파일 하나에 `extern inline` 선언을 두어 external definition을 만든다. 그러지 않으면 컴파일러가 인라인하지 않은 호출에서 링크가 실패한다. 예를 들어 GCC와 Clang에서 `-std=gnu11 -O0`으로 빌드하면 링크 단계에서 `undefined reference` 오류가 난다. 반대로 GNU89 모드에서는 헤더를 포함한 파일마다 external definition이 생겨 `multiple definition` 오류가 난다.
+형태는 `static inline`을 기본으로 하되, `static`을 강제하지는 않는다. `static` 없이 `inline`만 붙인 함수의 정의는 C99 §6.7.4 ¶6에 따라 inline definition이다. 이 정의만으로는 external definition이 생기지 않는다. 따라서, 이런 함수는 `.c` 파일 하나에 `extern inline` 선언을 두어 external definition을 만든다. 그러지 않으면 컴파일러가 인라인하지 않은 호출에서 링크가 실패한다.
+
+예를 들어 GCC와 Clang에서 `-std=gnu11 -O0`으로 빌드하면 링크 단계에서 `undefined reference` 오류가 난다. 반대로 GNU89 모드에서는 헤더를 포함한 파일마다 external definition이 생겨 `multiple definition` 오류가 난다.
 
 지양하는 예(`util/listing.h`):
 
@@ -6961,7 +6963,9 @@ clang-format의 기본 동작이 이 문서의 규칙과 어긋나면, clang-for
 - `IncludeBlocks: Regroup`과 `IncludeCategories`: include를 유형별로 묶어 정렬한다([4.8절](#include-순서)). clang-format은 main header를 category 0으로 분류해 맨 앞에 둔다. 종속성이 있는 헤더는 다른 `<...>` 헤더와 같은 `Priority`에 더 큰 `SortPriority`를 주어 같은 묶음의 맨 뒤로 보낸다. 이때 `"..."` 묶음의 `Priority`는 그 `SortPriority`보다 크게 둔다.
 - `InsertNewlineAtEOF: true`: 파일 끝에 개행이 없으면 더한다([4.4절](#마지막-개행)).
 
-이 설정으로 clang-format이 맞추는 규칙은 마지막 개행([4.4절](#마지막-개행)), C 소스의 공백 문자([4.5절](#공백-문자)), include 순서([4.8절](#include-순서)), 들여쓰기([5.1절](#들여쓰기)), 소괄호 안에서 나눈 줄의 정렬([5.3절](#긴-식-나누기)), 중괄호의 위치([5.6절](#함수-중괄호)~[5.10절](#범위를-좁히는-블록)), 중괄호 초기화 목록 안쪽의 공백([5.11절](#중괄호를-이용한-초기화)), `switch`와 goto 레이블([5.12절](#switch와-case), [5.13절](#goto-레이블)), 공백과 포인터 표기([5.14절](#공백), [5.15절](#포인터-표기)), 한 줄에 한 문장([5.16절](#한-줄에는-가능한-한-문장만)), 정렬([5.18절](#정렬)), preprocessing directive([5.19절](#preprocessing-directive)), 줄 끝 주석의 열 맞춤([12.2절](#주석-형식))이다. 그 밖의 규칙은 사람이 맞춘다. 특히 다음 항목은 clang-format이 고치지 않거나 규칙과 다르게 바꾸므로 직접 확인한다.
+이 설정으로 clang-format이 맞추는 규칙은 마지막 개행([4.4절](#마지막-개행)), C 소스의 공백 문자([4.5절](#공백-문자)), include 순서([4.8절](#include-순서)), 들여쓰기([5.1절](#들여쓰기)), 소괄호 안에서 나눈 줄의 정렬([5.3절](#긴-식-나누기)), 중괄호의 위치([5.6절](#함수-중괄호)~[5.10절](#범위를-좁히는-블록)), 중괄호 초기화 목록 안쪽의 공백([5.11절](#중괄호를-이용한-초기화)), `switch`와 goto 레이블([5.12절](#switch와-case), [5.13절](#goto-레이블)), 공백과 포인터 표기([5.14절](#공백), [5.15절](#포인터-표기)), 한 줄에 한 문장([5.16절](#한-줄에는-가능한-한-문장만)), 정렬([5.18절](#정렬)), preprocessing directive([5.19절](#preprocessing-directive)), 줄 끝 주석의 열 맞춤([12.2절](#주석-형식))이다.
+
+그 밖의 규칙은 사람이 맞춘다. 특히 다음 항목은 clang-format이 고치지 않거나 규칙과 다르게 바꾸므로 직접 확인한다.
 
 - 100열을 넘는 줄은 나누지 않는다([5.2절](#줄-길이)). 이항 연산자 앞에서 나눈 줄은 한 줄로 합치므로, 합친 줄이 100열을 넘을 수 있다.
 - 할당 연산자 뒤나 반환형 뒤에서 나눈 줄([5.3절](#긴-식-나누기), [5.5절](#함수-선언부))과 나눠 쓴 메시지 문자열([5.4절](#사용자에게-보이는-문자열))은 그대로 둔다.
@@ -7064,7 +7068,9 @@ trim_trailing_whitespace = false
 
 ### clang-tidy
 
-이름 규칙([6장](#이름))은 프로젝트 루트의 `.clang-tidy`에서 `readability-identifier-naming`으로 검사한다. 예약된 식별자([6.10절](#예약된-식별자))는 `bugprone-reserved-identifier`로, 선언과 정의의 매개변수 이름([10.1절](#매개변수-목록))은 `readability-inconsistent-declaration-parameter-name`으로 검사한다. 포인터 매개변수의 `mut_` 접두어([10.3절](#포인터-매개변수))는 clang-tidy로 검사할 수 없다. `readability-identifier-naming`은 포인터 매개변수를 매개변수 자체의 `const` 여부로만 나누고, 대상의 `const` 여부로는 나누지 않기 때문이다.
+이름 규칙([6장](#이름))은 프로젝트 루트의 `.clang-tidy`에서 `readability-identifier-naming`으로 검사한다. 예약된 식별자([6.10절](#예약된-식별자))는 `bugprone-reserved-identifier`로, 선언과 정의의 매개변수 이름([10.1절](#매개변수-목록))은 `readability-inconsistent-declaration-parameter-name`으로 검사한다.
+
+포인터 매개변수의 `mut_` 접두어([10.3절](#포인터-매개변수))는 clang-tidy로 검사할 수 없다. `readability-identifier-naming`은 포인터 매개변수를 매개변수 자체의 `const` 여부로만 나누고, 대상의 `const` 여부로는 나누지 않기 때문이다.
 
 매개변수 자체에 붙은 `const`([10.3절](#포인터-매개변수))는 `readability-avoid-const-params-in-decls`로 검사한다. 이 검사는 함수 선언만 보고, 함수 정의와 함수 포인터 타입의 매개변수는 보지 않는다.
 
@@ -7084,7 +7090,9 @@ clang-tidy path/to/file.c -- -std=gnu11
 - unused 계열을 뺀 경고는 모두 고친다([13.2절](#unused-진단)).
 - `-Werror`와 `/WX`는 쓰지 않는다. 다만 포맷 문자열 보안 경고(`-Werror=format-security`)처럼 보안 결함으로 이어지는 개별 경고만 예외로 둘 수 있다.
 
-Visual Studio 프로젝트는 이 옵션을 트리 루트 디렉터리의 `Directory.Build.targets`에서 받는다. MSBuild는 각 프로젝트에서 가장 가까운 `Directory.Build.targets`를 프로젝트 파일 다음에 가져온다. 따라서, 나중에 더한 프로젝트를 포함해 트리의 모든 프로젝트가 이 설정을 받는다. 프로젝트 템플릿이 적는 `WarningLevel`도 이 설정으로 바뀐다. `Directory.Build.props`는 이 용도에 맞지 않는다. MSBuild가 `Directory.Build.props`를 프로젝트 파일보다 먼저 가져오므로, 거기에 둔 값은 템플릿 값에 밀린다.
+Visual Studio 프로젝트는 이 옵션을 트리 루트 디렉터리의 `Directory.Build.targets`에서 받는다. MSBuild는 각 프로젝트에서 가장 가까운 `Directory.Build.targets`를 프로젝트 파일 다음에 가져온다. 따라서, 나중에 더한 프로젝트를 포함해 트리의 모든 프로젝트가 이 설정을 받는다. 프로젝트 템플릿이 적는 `WarningLevel`도 이 설정으로 바뀐다.
+
+`Directory.Build.props`는 이 용도에 맞지 않는다. MSBuild가 `Directory.Build.props`를 프로젝트 파일보다 먼저 가져오므로, 거기에 둔 값은 템플릿 값에 밀린다.
 
 unused 계열 진단만 모아 볼 때는 그 진단만 걸러 따로 검사한다. GCC는 `-fsyntax-only`로 검사하면 `-Wunused-function`을 내지 않으므로, 오브젝트 코드까지 컴파일한 뒤 `-Wunused`가 붙은 진단만 고른다. Clang은 `-Wno-everything`으로 모든 경고를 끈 뒤 unused 계열만 다시 켠다. 어느 파일에서도 쓰지 않는 external linkage 함수는 컴파일러가 찾지 못하므로, Cppcheck의 `unusedFunction` 검사로 프로젝트 전체를 검사한다.
 

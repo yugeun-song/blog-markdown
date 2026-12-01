@@ -10,13 +10,17 @@
 - `type`: `member`를 포함하는 상위 구조체의 타입. `offsetof`의 첫 번째 인자이다.
 - `member`: `type` 안에서 그 멤버의 이름. 값이 아니라 이름이고, `offsetof`의 두 번째 인자이다.
 
-**결과를 `type` 객체의 포인터로 쓰려면, `ptr`의 값이 어떤 `type` 객체 안 `member`의 주소와 정확히 일치해야 한다.** 이것이 `container_of`를 안전하게 사용할 수 있는 전제이다. `ptr`에서 오프셋을 뺀 결과가 상위 구조체의 시작 주소와 같아지는 것은 이 경우뿐이기 때문이다. 위 전제는 호출하는 쪽이 지켜야 한다. `container_of`는 전제가 성립하는지 확인하지 않고, 컴파일 시점에 비교하는 것도 타입뿐이기 때문이다. 전제가 틀려도 매크로는 같은 뺄셈을 하고, 어느 객체의 시작점도 아닌 주소를 돌려준다. 이때 반드시 크래시가 나지는 않지만, 그 결과를 `type` 객체의 맨 첫 주소라고 단정하면 안 된다.
+**결과를 `type` 객체의 포인터로 쓰려면, `ptr`의 값이 어떤 `type` 객체 안 `member`의 주소와 정확히 일치해야 한다.** 이것이 `container_of`를 안전하게 사용할 수 있는 전제이다. `ptr`에서 오프셋을 뺀 결과가 상위 구조체의 시작 주소와 같아지는 것은 이 경우뿐이기 때문이다.
+
+위 전제는 호출하는 쪽이 지켜야 한다. `container_of`는 전제가 성립하는지 확인하지 않고, 컴파일 시점에 비교하는 것도 타입뿐이기 때문이다. 전제가 틀려도 매크로는 같은 뺄셈을 하고, 어느 객체의 시작점도 아닌 주소를 돌려준다. 이때 반드시 크래시가 나지는 않지만, 그 결과를 `type` 객체의 맨 첫 주소라고 단정하면 안 된다.
 
 매크로의 결과에는 `const`가 없다. `ptr`이 `const` 객체를 가리켜도 결과는 `type *`이다. `const`를 유지하려면 `container_of_const`를 쓴다.
 
 ## `container_of`의 용법: 연결 리스트 순회 예제
 
-리스트 순회는 `container_of`의 대표적인 용법이다. 커널의 리스트는 구조체가 포함하는 `struct list_head`끼리 이어지므로, 순회하면서 얻는 포인터는 `list_head`의 주소이다. 각 원소의 데이터에 접근하려면 이 `list_head`의 주소에서 `container_of`로 원소 구조체의 주소를 역산해야 한다. 다음 모듈은 `struct list_head`를 `list`라는 멤버로 포함하는 `struct user_info` 세 개를 리스트로 잇는다. 그리고 `list_for_each`로 리스트를 순회하면서, `container_of`로 각 원소를 구한다.
+리스트 순회는 `container_of`의 대표적인 용법이다. 커널의 리스트는 구조체가 포함하는 `struct list_head`끼리 이어지므로, 순회하면서 얻는 포인터는 `list_head`의 주소이다. 각 원소의 데이터에 접근하려면 이 `list_head`의 주소에서 `container_of`로 원소 구조체의 주소를 역산해야 한다.
+
+다음 모듈은 `struct list_head`를 `list`라는 멤버로 포함하는 `struct user_info` 세 개를 리스트로 잇는다. 그리고 `list_for_each`로 리스트를 순회하면서, `container_of`로 각 원소를 구한다.
 
 ```c
 // SPDX-License-Identifier: 0BSD
@@ -230,11 +234,15 @@ $T$와 $m$은 각각 `container_of`의 `type`과 `member`이고, 절대 주소�
 	(type *)((void *)(ptr) - offsetof(type, member)); })
 ```
 
-매크로는 `offsetof`가 계산한 바이트 오프셋만큼 그대로 뺀다. 뺄셈 전에 `ptr`을 `void *`로 바꾸는 이유는 GNU C에서 `void *`의 덧셈과 뺄셈이 1바이트 단위이기 때문이다. 전제가 지켜지면 결과 주소는 `ptr`과 같거나 그보다 앞에 있다. `offsetof(type, member)`는 0 이상이고, `container_of`가 빼는 값은 이 오프셋 하나이기 때문이다. 결과가 `ptr`과 같아지는 것은 `member`가 구조체 맨 앞에 있어 오프셋이 0일 때이다. 인용 1의 주석에 있는 `WARNING`은 앞에서 본 대로 결과에서 `const`가 빠진다는 경고이다. 같은 이유로 주석은 새 코드에서 `container_of` 대신 `container_of_const`를 쓰라고 권한다.
+매크로는 `offsetof`가 계산한 바이트 오프셋만큼 그대로 뺀다. 뺄셈 전에 `ptr`을 `void *`로 바꾸는 이유는 GNU C에서 `void *`의 덧셈과 뺄셈이 1바이트 단위이기 때문이다. 전제가 지켜지면 결과 주소는 `ptr`과 같거나 그보다 앞에 있다. `offsetof(type, member)`는 0 이상이고, `container_of`가 빼는 값은 이 오프셋 하나이기 때문이다. 결과가 `ptr`과 같아지는 것은 `member`가 구조체 맨 앞에 있어 오프셋이 0일 때이다.
+
+인용 1의 주석에 있는 `WARNING`은 앞에서 본 대로 결과에서 `const`가 빠진다는 경고이다. 같은 이유로 주석은 새 코드에서 `container_of` 대신 `container_of_const`를 쓰라고 권한다.
 
 ### `offsetof`
 
-`offsetof(TYPE, MEMBER)`는 구조체 시작에서 그 멤버까지의 거리를 `size_t` 타입의 바이트 수로 돌려준다. 첫 번째 인자는 구조체 타입이고, 두 번째 인자는 멤버 이름이다. 커널의 `offsetof`는 GCC와 Clang이 지원하는 `__builtin_offsetof`를 그대로 쓴다. 원래 `offsetof`는 C 언어 표준이 `<stddef.h>`에 정의한 기능이다. 그러나 리눅스 커널은 `-nostdinc`로 빌드되어 표준 헤더를 쓰지 않으므로, `offsetof`처럼 C 언어 표준과 같은 기능을 자체적으로 구현한다.
+`offsetof(TYPE, MEMBER)`는 구조체 시작에서 그 멤버까지의 거리를 `size_t` 타입의 바이트 수로 돌려준다. 첫 번째 인자는 구조체 타입이고, 두 번째 인자는 멤버 이름이다.
+
+커널의 `offsetof`는 GCC와 Clang이 지원하는 `__builtin_offsetof`를 그대로 쓴다. 원래 `offsetof`는 C 언어 표준이 `<stddef.h>`에 정의한 기능이다. 그러나 리눅스 커널은 `-nostdinc`로 빌드되어 표준 헤더를 쓰지 않으므로, `offsetof`처럼 C 언어 표준과 같은 기능을 자체적으로 구현한다.
 
 <!-- source-ref id="offsetof" -->
 
@@ -329,7 +337,9 @@ x = 1, y = 2, *p = 1, z = 3
 
 ### `((type *)0)->member`가 컴파일되는 이유
 
-`((type *)0)->member`를 쓴다고 해서 널 포인터를 역참조하는 것은 아니다. 이 식이 타입과 오프셋을 정하는 데에만 쓰이면, **메모리에 접근하는 코드가 되지 않기 때문이다**. 정수 상수 `0`은 널 포인터 상수이고, `(type *)0`은 `type *` 타입의 널 포인터이다. `->`는 포인터가 가리키는 타입에서 멤버를 찾는다. 컴파일러는 `type`의 구조를 알고 있으므로, 포인터의 값과 관계없이 이 식의 타입을 `member`의 타입으로 정한다. 문제는 이 식을 평가할 때만 생기는데, `typeof`는 피연산자를 평가하지 않고, `sizeof`도 마찬가지이다. 다음 예제는 같은 식을 네 가지로 써서 각각 변수에 대입한다.
+`((type *)0)->member`를 쓴다고 해서 널 포인터를 역참조하는 것은 아니다. 이 식이 타입과 오프셋을 정하는 데에만 쓰이면, **메모리에 접근하는 코드가 되지 않기 때문이다**. 정수 상수 `0`은 널 포인터 상수이고, `(type *)0`은 `type *` 타입의 널 포인터이다. `->`는 포인터가 가리키는 타입에서 멤버를 찾는다. 컴파일러는 `type`의 구조를 알고 있으므로, 포인터의 값과 관계없이 이 식의 타입을 `member`의 타입으로 정한다.
+
+문제는 이 식을 평가할 때만 생기는데, `typeof`는 피연산자를 평가하지 않고, `sizeof`도 마찬가지이다. 다음 예제는 같은 식을 네 가지로 써서 각각 변수에 대입한다.
 
 ```c
 #include <stddef.h>
@@ -368,11 +378,15 @@ main:
 	ret
 ```
 
-`same`, `size`, `offset`에는 상수 1, 8, 8이 그대로 저장되고, 최적화를 끈 상태에서도 메모리를 읽는 명령은 없다. `value`를 제외한 세 값은 컴파일 시점에 정해지기 때문이다. 네 대입문 모두 위에서부터 같은 순서로 명령이 되고, `-28(%rsp)`, `-24(%rsp)`, `-16(%rsp)`는 `same`, `size`, `offset`의 스택 메모리 주소이다. `value`만 메모리를 읽는다. `movsd 8(%rax), %xmm0`이 주소 0 + 8에서 8바이트를 읽으므로, 이 프로그램을 실행하면 이 대입에서 segmentation fault로 끝난다. aarch64에서도 세 변수에는 상수가 저장되고, `value`만 주소 8을 읽는다.
+`same`, `size`, `offset`에는 상수 1, 8, 8이 그대로 저장되고, 최적화를 끈 상태에서도 메모리를 읽는 명령은 없다. `value`를 제외한 세 값은 컴파일 시점에 정해지기 때문이다. 네 대입문 모두 위에서부터 같은 순서로 명령이 되고, `-28(%rsp)`, `-24(%rsp)`, `-16(%rsp)`는 `same`, `size`, `offset`의 스택 메모리 주소이다.
+
+`value`만 메모리를 읽는다. `movsd 8(%rax), %xmm0`이 주소 0 + 8에서 8바이트를 읽으므로, 이 프로그램을 실행하면 이 대입에서 segmentation fault로 끝난다. aarch64에서도 세 변수에는 상수가 저장되고, `value`만 주소 8을 읽는다.
 
 `offset`에 대입하는 식은 평가되지만, 멤버의 값이 아니라 주소만 구한다. 주소 0에 `struct example`가 있다고 치면 `c`의 주소는 곧 `c`의 오프셋 8이다.
 
-이렇게 널 포인터로 오프셋을 구하면 잠재적인 문제가 두 가지 있다. 널 포인터로 멤버에 접근하는 것은 C 표준에서 정의되지 않은 동작이다. 또 표준 C에서는 이 식이 정수 상수식도 아니어서, `_Static_assert`처럼 정수 상수식이 필요한 자리에 쓰면 GCC와 Clang은 `-pedantic`에서 경고를 낸다. `__builtin_offsetof`도 GCC 안에서는 같은 꼴로 구현되어 있다. GCC의 C 프런트엔드는 `*(T *)0`에 멤버 참조를 이어 붙인 식을 만들고, `fold_offsetof()`로 각 멤버의 오프셋을 더해 상수로 바꾼다. 이 계산은 컴파일러 안에서 끝나므로 앞의 두 문제가 없다. 반면 Clang은 이 꼴을 쓰지 않고, 구조체 레이아웃에 기록된 멤버 오프셋을 바로 더한다.
+이렇게 널 포인터로 오프셋을 구하면 잠재적인 문제가 두 가지 있다. 널 포인터로 멤버에 접근하는 것은 C 표준에서 정의되지 않은 동작이다. 또 표준 C에서는 이 식이 정수 상수식도 아니어서, `_Static_assert`처럼 정수 상수식이 필요한 자리에 쓰면 GCC와 Clang은 `-pedantic`에서 경고를 낸다.
+
+`__builtin_offsetof`도 GCC 안에서는 같은 꼴로 구현되어 있다. GCC의 C 프런트엔드는 `*(T *)0`에 멤버 참조를 이어 붙인 식을 만들고, `fold_offsetof()`로 각 멤버의 오프셋을 더해 상수로 바꾼다. 이 계산은 컴파일러 안에서 끝나므로 앞의 두 문제가 없다. 반면 Clang은 이 꼴을 쓰지 않고, 구조체 레이아웃에 기록된 멤버 오프셋을 바로 더한다.
 
 ## `container_of`와 타입 안전성
 
@@ -380,7 +394,9 @@ main:
 
 ### `container_of`가 검사하는 것
 
-인용 1의 `static_assert`는 `*ptr`의 타입이 `member`의 타입과 같은지, 또는 `ptr`이 `void *`인지만 컴파일 시점에 검사한다. 실행 시점의 검사는 없다. `container_of`는 메모리를 읽지 않고, 주소에서 상수를 빼고 타입을 바꿀 뿐이기 때문이다. 따라서 타입이 맞는 실수는 그대로 컴파일된다. 예를 들어 `struct task_struct`의 자식 리스트에서 `member` 자리에 `sibling` 대신 `children`을 써도 컴파일은 된다. 두 멤버가 모두 `struct list_head`이기 때문이다. 이때는 엉뚱한 오프셋을 빼게 된다. 이 리스트에서 `member`는 `sibling`이어야 한다. 두 멤버는 함께 자식 프로세스의 리스트를 이루고, 부모의 `children`에 이어지는 노드는 각 자식의 `sibling`이기 때문이다. 인용 3은 새 프로세스를 만드는 `copy_process()`가 자식의 `sibling`을 부모의 `children`에 잇는 부분이다.
+인용 1의 `static_assert`는 `*ptr`의 타입이 `member`의 타입과 같은지, 또는 `ptr`이 `void *`인지만 컴파일 시점에 검사한다. 실행 시점의 검사는 없다. `container_of`는 메모리를 읽지 않고, 주소에서 상수를 빼고 타입을 바꿀 뿐이기 때문이다. 따라서 타입이 맞는 실수는 그대로 컴파일된다.
+
+예를 들어 `struct task_struct`의 자식 리스트에서 `member` 자리에 `sibling` 대신 `children`을 써도 컴파일은 된다. 두 멤버가 모두 `struct list_head`이기 때문이다. 이때는 엉뚱한 오프셋을 빼게 된다. 이 리스트에서 `member`는 `sibling`이어야 한다. 두 멤버는 함께 자식 프로세스의 리스트를 이루고, 부모의 `children`에 이어지는 노드는 각 자식의 `sibling`이기 때문이다. 인용 3은 새 프로세스를 만드는 `copy_process()`가 자식의 `sibling`을 부모의 `children`에 잇는 부분이다.
 
 <!-- source-ref id="fork_sibling" -->
 ```c
@@ -400,7 +416,9 @@ main:
 - 결과가 접근할 수 있는 메모리를 가리키면, 크래시 없이 엉뚱한 값을 읽고 쓴다.
 - 결과를 역참조하지 않으면 메모리 접근 자체가 없다.
 
-첫 번째 경우의 흔한 예는 `ptr`이 `NULL`일 때이다. 0에서 양수를 빼면 실제 결과는 주소 공간의 끝으로 넘어가므로, 예제의 `pos`가 `NULL`이라면 결과는 `0xffffffffffffff00`이다(64비트 기준). 이 값은 `NULL`이 아니므로 `NULL` 검사에도 걸리지 않는다. 그래서 마지막 노드의 `next`가 `NULL`인 `hlist`에서는 `hlist_for_each_entry()`가 `hlist_entry_safe()`로 노드를 변환한다. 이 매크로는 `ptr`이 `NULL`이면 `container_of`를 부르지 않고 `NULL`을 돌려준다.
+첫 번째 경우의 흔한 예는 `ptr`이 `NULL`일 때이다. 0에서 양수를 빼면 실제 결과는 주소 공간의 끝으로 넘어가므로, 예제의 `pos`가 `NULL`이라면 결과는 `0xffffffffffffff00`이다(64비트 기준). 이 값은 `NULL`이 아니므로 `NULL` 검사에도 걸리지 않는다.
+
+그래서 마지막 노드의 `next`가 `NULL`인 `hlist`에서는 `hlist_for_each_entry()`가 `hlist_entry_safe()`로 노드를 변환한다. 이 매크로는 `ptr`이 `NULL`이면 `container_of`를 부르지 않고 `NULL`을 돌려준다.
 
 두 번째 경우는 크래시보다 원인을 찾기 어렵다. 당장은 문제가 없어 보이지만 다른 객체가 망가지고, 문제는 나중에 다른 곳에서 드러나기 때문이다. 앞에서 `sibling` 자리에 `children`을 쓴 실수가 이 경우이다.
 
@@ -422,7 +440,9 @@ main:
 
 ### `type`과 구조체의 깊이
 
-`container_of`가 올라가는 단계는 호출하는 쪽이 `type`으로 정한다. `type`으로 지정한 구조체가 더 큰 구조체 안에 들어 있어도, 그보다 상위의 구조체는 계산에 들어가지 않는다. 예제의 결과가 최상위 구조체와 같았던 것은 `user_info`가 다른 구조체에 들어 있지 않기 때문이다. 예를 들어 `struct platform_device`는 `dev` 멤버로 `struct device`를 포함한다. `struct device *`만 받는 코드는 `to_platform_device()`로 한 단계 위의 `struct platform_device`를 구한다. 이 매크로의 정의는 `container_of((x), struct platform_device, dev)`이다.
+`container_of`가 올라가는 단계는 호출하는 쪽이 `type`으로 정한다. `type`으로 지정한 구조체가 더 큰 구조체 안에 들어 있어도, 그보다 상위의 구조체는 계산에 들어가지 않는다. 예제의 결과가 최상위 구조체와 같았던 것은 `user_info`가 다른 구조체에 들어 있지 않기 때문이다.
+
+예를 들어 `struct platform_device`는 `dev` 멤버로 `struct device`를 포함한다. `struct device *`만 받는 코드는 `to_platform_device()`로 한 단계 위의 `struct platform_device`를 구한다. 이 매크로의 정의는 `container_of((x), struct platform_device, dev)`이다.
 
 <!-- source-ref id="platform_device" -->
 ```c
