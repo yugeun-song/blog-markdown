@@ -1,0 +1,8 @@
+{
+  "title": "AF_PACKET으로 이더넷 패킷 캡처",
+  "date": "2026-10-31",
+  "tags": ["linux", "networking", "ethernet", "c"],
+  "series": ["linux-kernel/net", "socket-programming"],
+  "seriesOrder": [2, 1],
+  "excerpt": "AF_PACKET 소켓으로 Ethernet 프레임을 캡처해 헤더와 페이로드를 출력하는 C 코드"
+}
