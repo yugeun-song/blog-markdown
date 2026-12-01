@@ -1,6 +1,6 @@
 # blog-markdown
 
-Posts for vmfault.dev, rendered by the private `blog` repo, which mounts this one at `blog/content/`. Layout, `meta.json` and deployment: [README.md](../README.md). All post work happens here, never in `blog/content/`.
+Posts for vmfault.dev, rendered by the private `blog` repo, which mounts this one at `blog/content/` and syncs the latest commit on Cloudflare Pages via deploy hook. Layout, `meta.json` and deployment: [README.md](../README.md). All post work happens here, never in `blog/content/`.
 
 ## Prose
 
