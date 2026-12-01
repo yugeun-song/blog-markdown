@@ -1,4 +1,4 @@
-name: Trigger blog deploy
+name: Publish blog content
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
 permissions: {}
 
 concurrency:
-  group: deploy-blog
+  group: publish-blog-content
   cancel-in-progress: false
 
 jobs:
@@ -16,12 +16,32 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Trigger Cloudflare Pages deploy hook
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: yugeun-song/blog
+          ref: main
+          token: ${{ secrets.BLOG_REPO_TOKEN }}
+      - name: Update the content revision in blog
+        shell: bash
         env:
-          DEPLOY_HOOK: ${{ secrets.CLOUDFLARE_DEPLOY_HOOK }}
+          CONTENT_REPO: ${{ github.server_url }}/${{ github.repository }}.git
         run: |
-          if [ -z "$DEPLOY_HOOK" ]; then
-            echo "CLOUDFLARE_DEPLOY_HOOK secret is not set" >&2
-            exit 1
-          fi
-          curl --fail --silent --show-error -X POST "$DEPLOY_HOOK" > /dev/null
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch --no-recurse-submodules origin main
+            git switch --detach FETCH_HEAD
+            content_ref=$(git ls-remote --exit-code "$CONTENT_REPO" refs/heads/main)
+            read -r content_commit _ <<< "$content_ref"
+            git update-index --cacheinfo "160000,$content_commit,content"
+            if git diff --cached --quiet -- content; then
+              echo "blog already pins content $content_commit"
+              exit 0
+            fi
+            git commit -m "Update content submodule"
+            if git push origin HEAD:refs/heads/main; then
+              exit 0
+            fi
+            echo "Push failed on attempt $attempt; fetching blog/main again." >&2
+          done
+          exit 1

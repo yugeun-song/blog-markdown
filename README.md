@@ -1,6 +1,6 @@
 # blog-markdown
 
-Posts for [vmfault.dev](https://vmfault.dev). The [blog](https://github.com/yugeun-song/blog) engine mounts this repo at `content/` (and reads `../blog-markdown` locally when `content/` is uninitialized, or syncs `.build-cache/content` on Cloudflare Pages). A push to `main` runs `.github/workflows/notify.yml`, which triggers the Cloudflare Pages deploy hook (`CLOUDFLARE_DEPLOY_HOOK`) to deploy the site without committing to the engine repository.
+Posts for [vmfault.dev](https://vmfault.dev). The [blog](https://github.com/yugeun-song/blog) engine pins this repo at `content/` for production. Local builds prefer a sibling `../blog-markdown` checkout. A push to `main` runs `.github/workflows/notify.yml`, which updates the `content/` revision on `blog/main` using `BLOG_REPO_TOKEN`. Cloudflare Pages deploys the resulting engine commit through its Git integration.
 
 ## Layout
 
