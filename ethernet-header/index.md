@@ -56,7 +56,7 @@ preamble의 비트열은 `10101010`이 7번 연속으로 이어진 것이고, SF
 
 ### MAC 프레임의 경계와 길이
 
-이 8바이트 값들은 MAC 프레임에 해당되지 않는다. 다이어그램 1에서 바이트 위치를 0으로 기준으로 잡고 세면 0~7번은 preamble과 SFD이고, MAC 프레임은 8번부터 시작한다. IEEE 802.3의 MAC 의사코드 명세에서는 MAC 계층이 데이터를 보낼 때 프레임 앞에 이 8바이트를 먼저 내보내고, 받을 때는 이 8바이트를 떼어 낸 뒤 프레임을 읽는다[^4].
+이 8바이트 값들은 MAC 프레임에 해당되지 않는다. 다이어그램 1에서 보았다시피, 바이트 위치를 0부터 세면 0~7번은 preamble과 SFD이고, MAC 프레임은 8번부터 시작한다. IEEE 802.3의 MAC 의사코드 명세에서는 MAC 계층이 데이터를 보낼 때 프레임 앞에 이 8바이트를 먼저 내보내고, 받을 때는 이 8바이트를 떼어 낸 뒤 프레임을 읽는다[^4].
 
 MAC 프레임의 구조는 Destination MAC address 필드부터 FCS(Frame Check Sequence)까지이다[^4]. 태그가 없는 프레임의 길이는 최소 64바이트, 최대 1518바이트이다[^6][^7]. 여기서 태그는 IEEE 802.1Q의 VLAN 태그를 말하며, 태그가 붙은 프레임의 구조와 길이는 뒤의 'VLAN 태그와 EtherType' 절에서 다룬다[^6][^7]. Length/Type 다음의 데이터 필드는 최소 46바이트이고, 데이터가 이보다 짧으면 패딩을 덧붙여 최소 데이터 길이를 맞춘다[^8][^4]. 최대 길이 1518바이트에서 헤더 14바이트와 FCS 4바이트를 빼면, 데이터 필드의 최대 길이는 1500바이트이다. 리눅스 커널과 glibc가 이 길이들을 정의하는 상수는 이 절의 끝에서 다룬다.
 
@@ -182,7 +182,7 @@ glibc의 `<net/ethernet.h>`는 이 UAPI 헤더를 include하고, 커널 상수�
 
 ### 헤더 구조와 바이트 순서
 
-Ethernet 헤더는 14바이트로 이루어진 단순한 구조이다. 순서대로 Destination MAC address 6바이트, Source MAC address 6바이트, EtherType 2바이트의 세 필드로 나뉜다(인용 3). 레이아웃은 다이어그램 3과 같다.
+Ethernet 헤더는 14바이트로 이루어진 단순한 구조이다. 인용 3의 `struct ethhdr`에서 보았다시피, 순서대로 Destination MAC address 6바이트, Source MAC address 6바이트, EtherType 2바이트의 세 필드로 나뉜다. 레이아웃은 다이어그램 3과 같다.
 
 ```canvas
 {"label": "struct ethhdr, the 14-byte Ethernet header: h_dest holds bits 0 to 47, h_source bits 48 to 95, and h_proto, a big-endian 16-bit EtherType, bits 96 to 111",
@@ -202,7 +202,7 @@ Ethernet 헤더는 14바이트로 이루어진 단순한 구조이다. 순서대
  ]}
 ```
 
-유저 모드 프로그램도 `<linux/if_ether.h>`를 include해 인용 3의 `struct ethhdr`와 헤더 길이 상수 `ETH_HLEN`을 쓴다. `struct ethhdr`는 `__attribute__((packed))`로 정의되어 필드 사이에 패딩이 없고, 크기가 `ETH_HLEN`과 같은 14바이트이다.
+유저 모드 프로그램도 `<linux/if_ether.h>`를 include해 인용 3에서 본 `struct ethhdr`와 헤더 길이 상수 `ETH_HLEN`을 쓴다. `struct ethhdr`는 `__attribute__((packed))`로 정의되어 필드 사이에 패딩이 없고, 크기가 `ETH_HLEN`과 같은 14바이트이다.
 
 받은 프레임의 바이트는 물리 장비에서 보내고 받은 순서 그대로 버퍼에 담기며, packet 소켓도 이 데이터를 바꾸지 않고 유저 모드 프로그램에 넘긴다([`man/man7/packet.7:57`](https://git.kernel.org/pub/scm/docs/man-pages/man-pages.git/tree/man/man7/packet.7?id=1bffe43b9ff4a4d8f73d33f6bd24743f4c1254d6#n57))[^11]. man 페이지 원문의 해당 부분은 인용 5와 같다.
 
@@ -213,7 +213,7 @@ packets are passed to and from the device driver without any changes in
 the packet data.
 ```
 
-엔디언은 이렇게 담긴 여러 바이트를 정수 하나로 읽을 때만 생기는 문제이다. `h_dest`와 `h_source`는 정수가 아닌 바이트 배열이므로 엔디언이 없고, 그래서 `__be` 표시도 없다. 반면 `h_proto`는 두 바이트를 16비트 정수 하나로 읽는 필드이고, 리눅스 커널은 이 필드를 `__be16`, 즉 상위 바이트가 먼저 오는 빅 엔디언 16비트 값으로 정의한다(인용 3). 따라서 CPU의 바이트 순서와 상관없이 `ntohs()`로 읽어야 하며, `__be16`은 sparse 검사에만 쓰이는 표시라서 저장 형식은 `__u16`과 같다([`include/uapi/linux/types.h:37`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/uapi/linux/types.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n37))[^2]. `__be16`의 정의는 인용 6과 같다.
+엔디언은 이렇게 담긴 여러 바이트를 정수 하나로 읽을 때만 생기는 문제이다. `h_dest`와 `h_source`는 정수가 아닌 바이트 배열이므로 엔디언이 없고, 그래서 `__be` 표시도 없다. 반면 `h_proto`는 두 바이트를 16비트 정수 하나로 읽는 필드이고, 인용 3에서 보았다시피, 리눅스 커널은 이 필드를 `__be16`, 즉 상위 바이트가 먼저 오는 빅 엔디언 16비트 값으로 정의한다. 따라서 CPU의 바이트 순서와 상관없이 `ntohs()`로 읽어야 하며, `__be16`은 sparse 검사에만 쓰이는 표시라서 저장 형식은 `__u16`과 같다([`include/uapi/linux/types.h:37`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/uapi/linux/types.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n37))[^2]. `__be16`의 정의는 인용 6과 같다.
 
 <!-- source-ref id="types_be16" -->
 ```c
@@ -331,7 +331,7 @@ Destination MAC address는 프레임을 받을 개별 장치나 그룹을 지정
 
 IPv4 멀티캐스트 주소는 `01:00:5E:00:00:00`의 하위 23비트에 IPv4 그룹 주소의 하위 23비트를 넣어 만든다([RFC 1112 6.4절](https://www.rfc-editor.org/rfc/rfc1112.html#section-6.4))[^14]. 그래서 넷째 바이트의 최상위 비트는 늘 0이고, 대역은 `01:00:5E:7F:FF:FF`에서 끝난다. IPv6 멀티캐스트 주소는 `33:33` 뒤에 IPv6 그룹 주소의 마지막 4바이트를 넣는다([RFC 2464 7절](https://www.rfc-editor.org/rfc/rfc2464.html#section-7))[^15].
 
-표 2의 IPv4 멀티캐스트 대역은 U/L이 0인 전역 그룹 주소이다([RFC 9542 2.1.3절](https://www.rfc-editor.org/rfc/rfc9542.html#section-2.1.3))[^5]. IPv6 멀티캐스트 대역은 I/G와 U/L이 모두 1인 로컬 그룹 주소이다([RFC 9542 2.3.1절](https://www.rfc-editor.org/rfc/rfc9542.html#section-2.3.1))[^5]. 브로드캐스트 주소도 두 비트가 모두 1인 그룹 주소이다[^12].
+표 2에서 본 IPv4 멀티캐스트 대역은 U/L이 0인 전역 그룹 주소이다([RFC 9542 2.1.3절](https://www.rfc-editor.org/rfc/rfc9542.html#section-2.1.3))[^5]. IPv6 멀티캐스트 대역은 I/G와 U/L이 모두 1인 로컬 그룹 주소이다([RFC 9542 2.3.1절](https://www.rfc-editor.org/rfc/rfc9542.html#section-2.3.1))[^5]. 브로드캐스트 주소도 두 비트가 모두 1인 그룹 주소이다[^12].
 
 #### 브로드캐스트 초기화와 수신 분류
 
@@ -423,7 +423,7 @@ int arp_mc_map(__be32 addr, u8 *haddr, struct net_device *dev, int dir)
 }
 ```
 
-`ip_eth_mc_map()`은 앞 3바이트를 `01:00:5E`로 채우고 IPv4 주소의 하위 23비트를 붙인다. `addr & 0x7F`는 넷째 바이트에 들어갈 하위 7비트를 고른다([`include/net/ip.h:651`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/net/ip.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n651))[^2]. 표 2의 마스크 `FF:FF:FF:80:00:00`은 값이 고정된 25비트의 위치를 나타낸다.
+`ip_eth_mc_map()`은 앞 3바이트를 `01:00:5E`로 채우고 IPv4 주소의 하위 23비트를 붙인다. `addr & 0x7F`는 넷째 바이트에 들어갈 하위 7비트를 고른다([`include/net/ip.h:651`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/net/ip.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n651))[^2]. 표 2에서 본 마스크 `FF:FF:FF:80:00:00`은 값이 고정된 25비트의 위치를 나타낸다.
 
 <!-- source-ref id="ip_eth_mc_map" -->
 ```c
@@ -463,7 +463,7 @@ int ndisc_mc_map(const struct in6_addr *addr, char *buf, struct net_device *dev,
 }
 ```
 
-`ipv6_eth_mc_map()`은 앞 2바이트에 `33:33`을 쓰고 IPv6 주소의 마지막 4바이트를 복사한다([`include/net/if_inet6.h:222`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/net/if_inet6.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n222))[^2]. 표 2의 마스크 `FF:FF:00:00:00:00`은 `33:33`에 해당하는 앞 16비트의 위치를 나타낸다.
+`ipv6_eth_mc_map()`은 앞 2바이트에 `33:33`을 쓰고 IPv6 주소의 마지막 4바이트를 복사한다([`include/net/if_inet6.h:222`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/net/if_inet6.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n222))[^2]. 표 2에서 본 마스크 `FF:FF:00:00:00:00`은 `33:33`에 해당하는 앞 16비트의 위치를 나타낸다.
 
 <!-- source-ref id="ipv6_eth_mc_map" -->
 ```c
@@ -510,7 +510,7 @@ EtherType은 2바이트로, 헤더 뒤의 데이터에 담긴 상위 프로토�
 
 #### Length와 EtherType의 구분
 
-IEEE 802.3은 이 필드를 Length/Type 필드라고 부르고[^16], MAC 의사코드에서는 길이나 타입을 담는 `lengthOrTypeField`로 둔다[^4]. 값이 1500(0x05DC) 이하이면 데이터 필드의 길이이고, 1536(0x0600) 이상이면 EtherType이다([RFC 9542 3절](https://www.rfc-editor.org/rfc/rfc9542.html#section-3))[^5]. 리눅스 커널도 `ETH_P_802_3_MIN`(0x0600)을 경계로 두 경우를 나눈다(인용 3).
+IEEE 802.3은 이 필드를 Length/Type 필드라고 부르고[^16], MAC 의사코드에서는 길이나 타입을 담는 `lengthOrTypeField`로 둔다[^4]. 값이 1500(0x05DC) 이하이면 데이터 필드의 길이이고, 1536(0x0600) 이상이면 EtherType이다([RFC 9542 3절](https://www.rfc-editor.org/rfc/rfc9542.html#section-3))[^5]. 리눅스 커널도 인용 3에서 본 `ETH_P_802_3_MIN`(0x0600)을 경계로 두 경우를 나눈다.
 
 값이 길이이면 데이터 필드는 LLC(Logical Link Control) 헤더로 시작하고, 프로토콜은 그 안의 DSAP와 SSAP가 나타낸다. DSAP와 SSAP는 각각 받는 쪽과 보내는 쪽 프로토콜을 가리키는 8비트 식별자이고, 그 뒤에 1바이트나 2바이트의 Control 필드가 온다([RFC 9542 3절](https://www.rfc-editor.org/rfc/rfc9542.html#section-3); [`include/net/llc_pdu.h:18`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/net/llc_pdu.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n18), `LLC_PDU_LEN_I`, `LLC_PDU_LEN_U`)[^5][^2]. 리눅스 커널이 정의한 LLC 헤더 길이는 인용 19와 같다.
 
@@ -642,7 +642,7 @@ IEEE RA(Registration Authority)는 MA-L(MAC Address Block Large)에서 조직에
 
 OUI는 MA-L 공개 할당 목록에서 확인할 수 있다[^12][^19]. IEEE RA가 할당하는 24비트 OUI에서 첫 바이트의 하위 두 비트는 모두 0으로 확정된다. 즉, 조직이 OUI를 그대로 MAC 주소의 앞 3바이트에 쓰면 I/G 비트와 U/L 비트가 모두 0인, 전역적이면서도 개별 장치를 식별할 수 있는 주소가 된다[^12].
 
-OUI를 받은 조직은 첫 바이트의 I/G 비트를 1로 바꿔 자기 블록에 대응하는 전역 그룹 주소를 만들 수 있다[^12]. 표 2의 IPv4 멀티캐스트 대역은 IANA의 OUI `00:00:5E`에서 I/G 비트를 1로 바꾼 예이다([RFC 9542 2.1.3절](https://www.rfc-editor.org/rfc/rfc9542.html#section-2.1.3))[^5].
+OUI를 받은 조직은 첫 바이트의 I/G 비트를 1로 바꿔 자기 블록에 대응하는 전역 그룹 주소를 만들 수 있다[^12]. 표 2에서 본 IPv4 멀티캐스트 대역은 IANA의 OUI `00:00:5E`에서 I/G 비트를 1로 바꾼 예이다([RFC 9542 2.1.3절](https://www.rfc-editor.org/rfc/rfc9542.html#section-2.1.3))[^5].
 
 주소의 뒤 3바이트인 extension은 OUI를 받은 조직이 자기 블록 안에서 정한다. 조직은 전역 개별 주소가 서로 겹치지 않도록 인터페이스마다 다른 extension을 할당한다[^12].
 
@@ -884,7 +884,7 @@ br-c36541697d32: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500
         TX errors 0  dropped 1 overruns 0  carrier 0  collisions 0
 ```
 
-컨테이너 A의 `eth0` MAC 주소 `3a:e8:d8:f0:71:d5`와 컨테이너 B의 `eth0` MAC 주소 `32:ce:10:ba:98:b3`에서 첫 바이트 `0x3A`(`00111010`)와 `0x32`(`00110010`)는 최상위 비트부터 센 7번째 비트(U/L)가 1이고 8번째 비트(I/G)가 0이다. 즉, 두 주소는 제조사가 할당한 주소가 아니라 소프트웨어가 정한 로컬 개별 주소이며, 표 1에서 목적지와 출발지에 모두 쓸 수 있는 종류이다.
+컨테이너 A의 `eth0` MAC 주소 `3a:e8:d8:f0:71:d5`와 컨테이너 B의 `eth0` MAC 주소 `32:ce:10:ba:98:b3`에서 첫 바이트 `0x3A`(`00111010`)와 `0x32`(`00110010`)는 최상위 비트부터 센 7번째 비트(U/L)가 1이고 8번째 비트(I/G)가 0이다. 즉, 두 주소는 제조사가 할당한 주소가 아니라 소프트웨어가 정한 로컬 개별 주소이며, 표 1에서 보았다시피 목적지와 출발지에 모두 쓸 수 있는 종류이다.
 
 ### tcpdump로 헤더 읽기
 
@@ -920,11 +920,11 @@ docker exec "$A" tcpdump -r /tmp/eth.pcap -e -nn -xx
 	0x0020:  3ae8 d8f0 71d5 c000 020a
 ```
 
-요약 줄은 출발지 주소를 `>` 앞에 먼저 적지만, 16진수 덤프는 프레임에 담긴 순서 그대로 목적지 6바이트 `ffff ffff ffff`, 출발지 6바이트 `3ae8 d8f0 71d5`, EtherType 2바이트 `0806`으로 시작한다. A는 `192.0.2.20`의 MAC 주소를 모르므로 ARP 요청의 목적지를 브로드캐스트 주소로 두어 같은 Ethernet의 모든 장치가 받게 하고, B는 응답을 A의 개별 주소 `3a:e8:d8:f0:71:d5`로 보낸다[^13]. 두 프레임의 EtherType `0x0806`은 헤더 뒤의 데이터가 ARP 패킷이라는 뜻이다(표 3).
+요약 줄은 출발지 주소를 `>` 앞에 먼저 적지만, 16진수 덤프는 프레임에 담긴 순서 그대로 목적지 6바이트 `ffff ffff ffff`, 출발지 6바이트 `3ae8 d8f0 71d5`, EtherType 2바이트 `0806`으로 시작한다. A는 `192.0.2.20`의 MAC 주소를 모르므로 ARP 요청의 목적지를 브로드캐스트 주소로 두어 같은 Ethernet의 모든 장치가 받게 하고, B는 응답을 A의 개별 주소 `3a:e8:d8:f0:71:d5`로 보낸다[^13]. 표 3에서 보았다시피, 두 프레임의 EtherType `0x0806`은 헤더 뒤의 데이터가 ARP 패킷이라는 뜻이다.
 
 ARP 패킷의 두 번째 필드 `0800`은 ARP가 찾는 주소의 프로토콜 종류이며, Ethernet에서는 EtherType 값을 그대로 쓴다([RFC 826 Packet format](https://www.rfc-editor.org/rfc/rfc826.html))[^13]. 즉, `0x0800`은 Ethernet 헤더에서는 데이터가 IPv4 패킷이라는 뜻이고, ARP 패킷 안에서는 찾는 주소가 IPv4 주소라는 뜻이다. A의 MAC 주소는 ARP 패킷 안의 보낸 쪽 하드웨어 주소 필드(`3ae8 d8f0 71d5`)에 한 번 더 들어 있다. 약 5초 뒤에는 B가 `192.0.2.10`을 묻는 ARP 요청과 A의 응답이 더 캡처됐다. 이 요청의 목적지는 브로드캐스트 주소가 아니라 A의 개별 주소였다.
 
-두 ARP 프레임의 길이는 Ethernet 헤더 14바이트와 ARP 패킷 28바이트를 더한 42바이트이다. 최소 길이 `ETH_ZLEN`(60바이트)보다 짧은데도 패딩이 없고(인용 3), 프레임 앞의 preamble과 SFD, 끝의 FCS도 없다. 실제 NIC에서 FCS까지 캡처하는 방법은 다음 장에서 다룬다.
+두 ARP 프레임의 길이는 Ethernet 헤더 14바이트와 ARP 패킷 28바이트를 더한 42바이트이다. 인용 3에서 본 최소 길이 `ETH_ZLEN`(60바이트)보다 짧은데도 패딩이 없고, 프레임 앞의 preamble과 SFD, 끝의 FCS도 없다. 실제 NIC에서 FCS까지 캡처하는 방법은 다음 장에서 다룬다.
 
 ### TShark로 필드 해석하기
 
@@ -945,7 +945,7 @@ Ethernet II, Src: 3a:e8:d8:f0:71:d5 (3a:e8:d8:f0:71:d5), Dst: Broadcast (ff:ff:f
     Type: ARP (0x0806)
 ```
 
-`LG bit`는 U/L 비트이고 `IG bit`는 I/G 비트이다. TShark는 목적지 주소와 출발지 주소의 두 비트를 똑같이 해석한다. 목적지 브로드캐스트 주소는 두 비트가 모두 1인 로컬 그룹 주소이고, 출발지 주소는 U/L 비트만 1인 로컬 개별 주소이다(표 1).
+`LG bit`는 U/L 비트이고 `IG bit`는 I/G 비트이다. TShark는 목적지 주소와 출발지 주소의 두 비트를 똑같이 해석한다. 표 1에서 보았다시피, 목적지 브로드캐스트 주소는 두 비트가 모두 1인 로컬 그룹 주소이고, 출발지 주소는 U/L 비트만 1인 로컬 개별 주소이다.
 
 ### ICMP 프레임의 캡슐화
 
@@ -976,7 +976,7 @@ Ethernet II, Src: 3a:e8:d8:f0:71:d5 (3a:e8:d8:f0:71:d5), Dst: Broadcast (ff:ff:f
  ]}
 ```
 
-각 계층의 머리 부분에는 그 계층의 데이터에 무엇이 들었는지 알리는 값이 있다. Ethernet 헤더의 EtherType `0x0800`은 데이터가 IPv4 패킷임을 알리고(표 3), IPv4 헤더의 Protocol `1`은 데이터가 ICMP 메시지임을 알린다([RFC 791 3.1절](https://www.rfc-editor.org/rfc/rfc791.html#section-3.1); [RFC 792 2쪽](https://www.rfc-editor.org/rfc/rfc792.html#page-2))[^30][^31]. ICMP 헤더의 Type `8`은 이 메시지가 echo 요청이라는 뜻이다([RFC 792 14쪽](https://www.rfc-editor.org/rfc/rfc792.html#page-14))[^31]. 프레임 3의 필드 값은 표 6과 같다.
+각 계층의 머리 부분에는 그 계층의 데이터에 무엇이 들었는지 알리는 값이 있다. 표 3에서 보았다시피 Ethernet 헤더의 EtherType `0x0800`은 데이터가 IPv4 패킷임을 알리고, IPv4 헤더의 Protocol `1`은 데이터가 ICMP 메시지임을 알린다([RFC 791 3.1절](https://www.rfc-editor.org/rfc/rfc791.html#section-3.1); [RFC 792 2쪽](https://www.rfc-editor.org/rfc/rfc792.html#page-2))[^30][^31]. ICMP 헤더의 Type `8`은 이 메시지가 echo 요청이라는 뜻이다([RFC 792 14쪽](https://www.rfc-editor.org/rfc/rfc792.html#page-14))[^31]. 프레임 3의 필드 값은 표 6과 같다.
 
 | 오프셋 | 계층 | 필드 | 값 | 의미 |
 |---|---|---|---|---|
@@ -1019,7 +1019,7 @@ $$
 
 ### TCP와 HTTP의 캡슐화
 
-ICMP 대신 TCP 위에서 HTTP 요청을 보내도 계층은 같은 방식으로 쌓인다. 같은 네트워크에 붙인 컨테이너 C(`192.0.2.30`)의 HTTP 서버를 쓰며(다이어그램 8), A에서 bash의 `/dev/tcp`로 서버에 연결해 HTTP 요청을 보냈다. 요청은 미리 파일에 써 두고 `cat`으로 한 번에 보내, 요청 전체가 TCP 세그먼트 하나에 담기게 했다.
+ICMP 대신 TCP 위에서 HTTP 요청을 보내도 계층은 같은 방식으로 쌓인다. 다이어그램 8에서 본 컨테이너 C(`192.0.2.30`)의 HTTP 서버를 쓰며, A에서 bash의 `/dev/tcp`로 서버에 연결해 HTTP 요청을 보냈다. 요청은 미리 파일에 써 두고 `cat`으로 한 번에 보내, 요청 전체가 TCP 세그먼트 하나에 담기게 했다.
 
 ```bash
 docker exec "$A" bash -c 'printf "GET / HTTP/1.1\r\nHost: 192.0.2.30\r\nConnection: close\r\n\r\n" > /tmp/req.txt'
@@ -1358,7 +1358,7 @@ construct_skb:
 
 #### 100GBASE-DR의 PAM4 광 신호
 
-물리 계층(PHY)은 다이어그램 2의 바이트를 링크 규격에 따라 전기 신호나 광 신호로 바꾼다. 최신 고대역폭 서버 NIC가 비트를 광 신호로 바꾸는 대표 사례로 **100GBASE-DR**을 든다. Intel E835-CQDA2와 NVIDIA Mellanox ConnectX-7은 호환 광 모듈을 장착해 이 링크를 구성할 수 있다([Intel 제품 자료 3쪽](https://cdrdv2-public.intel.com/834086/Intel%20Ethernet%20Network%20Adapter%20E835%20CCQDA1_CQDA2.pdf#page=3), [NVIDIA 호환 모듈 목록 77쪽](https://docs.nvidia.com/networking/display/nvidia-connectx-7-adapter-cards-firmware-release-notes-v28-48-1000-february-2026-ga-release.pdf#page=77))[^34][^35].
+물리 계층(PHY)은 다이어그램 2에서 본 preamble과 SFD의 바이트를 링크 규격에 따라 전기 신호나 광 신호로 바꾼다. 최신 고대역폭 서버 NIC가 비트를 광 신호로 바꾸는 대표 사례로 **100GBASE-DR**을 든다. Intel E835-CQDA2와 NVIDIA Mellanox ConnectX-7은 호환 광 모듈을 장착해 이 링크를 구성할 수 있다([Intel 제품 자료 3쪽](https://cdrdv2-public.intel.com/834086/Intel%20Ethernet%20Network%20Adapter%20E835%20CCQDA1_CQDA2.pdf#page=3), [NVIDIA 호환 모듈 목록 77쪽](https://docs.nvidia.com/networking/display/nvidia-connectx-7-adapter-cards-firmware-release-notes-v28-48-1000-february-2026-ga-release.pdf#page=77))[^34][^35].
 
 MAC이 내보낸 preamble은 `0x55` 7바이트이다. MAC과 PHY 사이의 논리 인터페이스인 CGMII(100 Gigabit Media Independent Interface)에서는 첫 `0x55` 자리를 시작 제어 문자 `/S/`가 차지한다. 나머지 `0x55` 6바이트와 SFD `0xD5`가 뒤따른다([IEEE 802.3 연구반 자료 7쪽](https://www.ieee802.org/3/EMS/public/26_01/ran_ems_01a_2601.pdf#page=7))[^36].
 
