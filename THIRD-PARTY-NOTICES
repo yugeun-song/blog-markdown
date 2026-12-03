@@ -32,6 +32,18 @@ Quoted in code blocks of the posts, under LGPL-2.1-or-later.
 Thank you to everyone who has written and maintained glibc.
 
 ==============================================================================
+Linux man-pages
+==============================================================================
+
+Project: man-pages
+Licenses: Linux-man-pages-1-para
+Source: https://www.kernel.org/doc/man-pages/
+Copyright the authors of the Linux man-pages project; each page names its own.
+
+Quoted in code blocks of the posts, under the license each page names.
+Thank you to everyone who has written and maintained the Linux man-pages.
+
+==============================================================================
 License texts
 ==============================================================================
 
@@ -906,3 +918,14 @@ necessary.  Here is a sample; alter the names:
   Moe Ghoul, President of Vice
 
 That's all there is to it!
+
+------------------------------------------------------------------------------
+Linux-man-pages-1-para
+------------------------------------------------------------------------------
+
+As the Linux man-pages project distributes it in LICENSES/Linux-man-pages-1-para.txt at 6.20.
+
+Permission is granted to distribute possibly modified
+copies of this page provided the header is included
+verbatim, and in case of nontrivial modification author
+and date of the modification is added to the header.
