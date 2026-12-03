@@ -1,6 +1,6 @@
 # Ethernet Header 분석
 
-'Ethernet'은 뜻이 하나로 정해진 용어 같지만, 실제로는 유선 LAN 통신에 관여하는 HW/SW 규격 전체를 넓게 의미하는 말이다. IEEE 802.3, a.k.a 'IEEE Standard for Ethernet'에 표준규격이 문서화되어 있다[^1].
+'Ethernet'은 뜻이 하나로 정해진 용어 같지만, 실제로는 유선 LAN 통신에 관여하는 HW/SW 규격 전체를 넓게 의미하는 말이다. 표준 규격은 IEEE 802.3('IEEE Standard for Ethernet')에 정리되어 있다[^1]. 이 글은 Ethernet 프레임의 구조와 헤더의 각 필드를 리눅스 커널과 glibc의 정의로 살펴보고, 실제로 캡처한 프레임에서 그 값을 확인한 뒤, 캡처에 나타나지 않는 FCS와 물리 신호를 다룬다.
 
 ## Ethernet Frame
 
@@ -567,7 +567,7 @@ static inline void ipv6_eth_mc_map(const struct in6_addr *addr, char *buf)
 
 ### Source MAC address
 
-Source MAC address는 6바이트로, 프레임을 보낸 장치의 MAC 주소이다. 주소의 구성은 Destination MAC address와 같지만, 표 2에서 I/G 비트가 0인 두 종류만 쓴다. 리눅스 커널의 브리지([`net/bridge/br_input.c:347`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/net/bridge/br_input.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n347), `br_handle_frame()`)는 Source MAC address가 그룹 주소이거나 모든 비트가 0인 프레임은 받지 않고 버린다[^2].
+Source MAC address는 6바이트로, 프레임을 보낸 장치의 MAC 주소이다. 주소의 형식은 Destination MAC address와 같지만, 표 2에서 보았다시피 I/G 비트가 0인 두 종류만 쓴다. 리눅스 커널의 브리지([`net/bridge/br_input.c:347`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/net/bridge/br_input.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n347), `br_handle_frame()`)는 Source MAC address가 그룹 주소이거나 모든 비트가 0인 프레임은 받지 않고 버린다[^2].
 
 ### 목적지와 출발지에 쓸 수 있는 주소 유형
 
