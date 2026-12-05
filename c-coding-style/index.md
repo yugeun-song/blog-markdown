@@ -6993,6 +6993,7 @@ clang-format의 기본 동작이 이 문서의 규칙과 어긋나면, clang-for
 - `ColumnLimit: 0`: 줄은 사람이 나눈다([5.2절](#줄-길이), [5.3절](#긴-식-나누기)). clang-format은 사람이 나눈 줄을 대부분 그대로 두고, 들여쓰기와 정렬만 맞춘다.
 - `BreakBeforeTernaryOperators: false`: 나눈 삼항 연산자 식의 `?`와 `:`를 줄 끝에 둔다([5.3절](#긴-식-나누기)).
 - `ContinuationIndentWidth: 0`: 나눈 삼항 연산자 식의 두 번째와 세 번째 피연산자를 더 들여쓰지 않고 조건식과 같은 열에서 시작한다([5.3절](#긴-식-나누기)).
+- `BracedInitializerIndentWidth: 4`: 중첩된 중괄호 초기화의 원소를 한 단계 들여쓴다([5.11절](#중괄호를-이용한-초기화)). 이 설정이 없으면 `ContinuationIndentWidth: 0` 때문에 원소가 들여쓰이지 않는다.
 - `BreakBeforeBraces: Custom`과 `BraceWrapping`의 `AfterFunction: true`: 함수 본문의 여는 중괄호만 새 줄에 둔다([5.6절](#함수-중괄호), [5.7절](#제어문과-반복문-중괄호)).
 - `InsertBraces: true`: 제어문과 반복문의 본문을 중괄호로 감싼다([5.8절](#중괄호-생략-금지)).
 - `AllowShortFunctionsOnASingleLine`의 `Empty: false`, `Inline: false`, `Other: false`: 짧은 함수의 본문을 한 줄로 합치지 않는다([5.6절](#함수-중괄호)).
@@ -7037,6 +7038,7 @@ IndentWidth: 4
 ColumnLimit: 0
 BreakBeforeTernaryOperators: false
 ContinuationIndentWidth: 0
+BracedInitializerIndentWidth: 4
 BreakBeforeBraces: Custom
 BraceWrapping:
     AfterFunction: true
