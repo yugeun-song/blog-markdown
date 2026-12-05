@@ -1550,8 +1550,9 @@ static void print_order_summary(const char *customer, size_t item_count,
 
 - 소괄호 안에서 나누면, 다음 줄은 아직 닫히지 않은 소괄호 가운데 가장 안쪽 소괄호의 바로 다음 열에서 시작한다. 즉, 다음 줄의 첫 글자는 그 소괄호 바로 뒤의 글자와 같은 열에 놓인다. 함수 호출의 인자, 함수 선언의 매개변수, `if`와 `while`의 조건식이 모두 그렇다.
 - 소괄호 밖의 식을 연산자 뒤에서 나누면, 다음 줄은 그 식의 첫 피연산자와 같은 열에서 시작한다.
-- 할당문은 할당 연산자 뒤에서 나누지 않고, 오른쪽 식의 소괄호 안에서 나누는 것을 기본으로 한다. 오른쪽 식이 매우 길어 소괄호 안에서 나누면 다음 줄이 들어갈 자리가 남지 않을 때만 할당 연산자 바로 뒤에서 나눈다. 이때 다음 줄은 문장의 첫 줄보다 4칸 더 들여쓴다.
-- 이항 연산자와 쉼표는 줄 끝에 남긴다.
+- 삼항 연산자 식을 나누면, 두 번째와 세 번째 피연산자를 각각 한 줄에 둔다. 두 줄은 모두 조건식과 같은 열에서 시작한다.
+- 할당문은 할당 연산자 바로 뒤에서 나누지 않는다. 오른쪽 식의 소괄호 안에서 나눈다. 오른쪽 식이 매우 길어 소괄호 안에서 나누면 다음 줄이 들어갈 자리가 남지 않으면, 식의 일부를 별도 변수에 담거나 더 짧은 이름을 골라 식을 줄인다.
+- 이항 연산자와 쉼표, 삼항 연산자의 `?`와 `:`는 줄 끝에 남긴다.
 
 틀린 예:
 
@@ -1587,6 +1588,17 @@ static size_t sum_section_bytes(size_t metadata_bytes, size_t thumbnail_bytes, s
                    + annotation_bytes + checksum_bytes;
 
     return total;
+}
+```
+
+```c
+static const char *describe_value_file(bool is_message_file)
+{
+    const char *description = (is_message_file)
+                                  ? "the stored message, readable only while access is enabled" // [!hl]
+                                  : "the switch that enables or disables access to the message";
+
+    return description;
 }
 ```
 
@@ -1630,7 +1642,18 @@ static int can_display(int width, int height, int format, int bits_per_pixel, in
 }
 ```
 
-오른쪽 식이 매우 길 때의 올바른 예:
+```c
+static const char *describe_value_file(bool is_message_file)
+{
+    const char *description = (is_message_file) ?
+                              "the stored message, readable only while access is enabled" : // [!hl]
+                              "the switch that enables or disables access to the message";
+
+    return description;
+}
+```
+
+오른쪽 식이 매우 길 때의 틀린 예:
 
 ```c
 unsigned long estimate_remaining_conversion_time_ms(unsigned long first_job, unsigned long last_job,
@@ -1640,9 +1663,25 @@ static unsigned long report_remaining_time(unsigned long first_job, unsigned lon
                                            size_t worker_count)
 {
     unsigned long remaining_conversion_time_ms =
-        estimate_remaining_conversion_time_ms(first_job, last_job, worker_count);
+        estimate_remaining_conversion_time_ms(first_job, last_job, worker_count); // [!hl]
 
     return remaining_conversion_time_ms;
+}
+```
+
+오른쪽 식이 매우 길 때의 올바른 예:
+
+```c
+unsigned long estimate_remaining_conversion_time_ms(unsigned long first_job, unsigned long last_job,
+                                                    size_t worker_count);
+
+static unsigned long report_remaining_time(unsigned long first_job, unsigned long last_job,
+                                           size_t worker_count)
+{
+    unsigned long remaining_ms = estimate_remaining_conversion_time_ms(first_job, last_job,
+                                                                       worker_count); // [!hl]
+
+    return remaining_ms;
 }
 ```
 
@@ -6952,6 +6991,8 @@ clang-format의 기본 동작이 이 문서의 규칙과 어긋나면, clang-for
 
 - `BasedOnStyle: LLVM`과 `IndentWidth: 4`: LLVM 스타일을 바탕으로 하고, 들여쓰기를 공백 4칸으로 바꾼다([5.1절](#들여쓰기)).
 - `ColumnLimit: 0`: 줄은 사람이 나눈다([5.2절](#줄-길이), [5.3절](#긴-식-나누기)). clang-format은 사람이 나눈 줄을 대부분 그대로 두고, 들여쓰기와 정렬만 맞춘다.
+- `BreakBeforeTernaryOperators: false`: 나눈 삼항 연산자 식의 `?`와 `:`를 줄 끝에 둔다([5.3절](#긴-식-나누기)).
+- `ContinuationIndentWidth: 0`: 나눈 삼항 연산자 식의 두 번째와 세 번째 피연산자를 더 들여쓰지 않고 조건식과 같은 열에서 시작한다([5.3절](#긴-식-나누기)).
 - `BreakBeforeBraces: Custom`과 `BraceWrapping`의 `AfterFunction: true`: 함수 본문의 여는 중괄호만 새 줄에 둔다([5.6절](#함수-중괄호), [5.7절](#제어문과-반복문-중괄호)).
 - `InsertBraces: true`: 제어문과 반복문의 본문을 중괄호로 감싼다([5.8절](#중괄호-생략-금지)).
 - `AllowShortFunctionsOnASingleLine`의 `Empty: false`, `Inline: false`, `Other: false`: 짧은 함수의 본문을 한 줄로 합치지 않는다([5.6절](#함수-중괄호)).
@@ -6963,12 +7004,13 @@ clang-format의 기본 동작이 이 문서의 규칙과 어긋나면, clang-for
 - `IncludeBlocks: Regroup`과 `IncludeCategories`: include를 유형별로 묶어 정렬한다([4.8절](#include-순서)). clang-format은 main header를 category 0으로 분류해 맨 앞에 둔다. 종속성이 있는 헤더는 다른 `<...>` 헤더와 같은 `Priority`에 더 큰 `SortPriority`를 주어 같은 묶음의 맨 뒤로 보낸다. 이때 `"..."` 묶음의 `Priority`는 그 `SortPriority`보다 크게 둔다.
 - `InsertNewlineAtEOF: true`: 파일 끝에 개행이 없으면 더한다([4.4절](#마지막-개행)).
 
-이 설정으로 clang-format이 맞추는 규칙은 마지막 개행([4.4절](#마지막-개행)), C 소스의 공백 문자([4.5절](#공백-문자)), include 순서([4.8절](#include-순서)), 들여쓰기([5.1절](#들여쓰기)), 소괄호 안에서 나눈 줄의 정렬([5.3절](#긴-식-나누기)), 중괄호의 위치([5.6절](#함수-중괄호)~[5.10절](#범위를-좁히는-블록)), 중괄호 초기화 목록 안쪽의 공백([5.11절](#중괄호를-이용한-초기화)), `switch`와 goto 레이블([5.12절](#switch와-case), [5.13절](#goto-레이블)), 공백과 포인터 표기([5.14절](#공백), [5.15절](#포인터-표기)), 한 줄에 한 문장([5.16절](#한-줄에는-가능한-한-문장만)), 정렬([5.18절](#정렬)), preprocessing directive([5.19절](#preprocessing-directive)), 줄 끝 주석의 열 맞춤([12.2절](#주석-형식))이다.
+이 설정으로 clang-format이 맞추는 규칙은 마지막 개행([4.4절](#마지막-개행)), C 소스의 공백 문자([4.5절](#공백-문자)), include 순서([4.8절](#include-순서)), 들여쓰기([5.1절](#들여쓰기)), 소괄호 안에서 나눈 줄과 나눈 삼항 연산자 식의 정렬([5.3절](#긴-식-나누기)), 중괄호의 위치([5.6절](#함수-중괄호)~[5.10절](#범위를-좁히는-블록)), 중괄호 초기화 목록 안쪽의 공백([5.11절](#중괄호를-이용한-초기화)), `switch`와 goto 레이블([5.12절](#switch와-case), [5.13절](#goto-레이블)), 공백과 포인터 표기([5.14절](#공백), [5.15절](#포인터-표기)), 한 줄에 한 문장([5.16절](#한-줄에는-가능한-한-문장만)), 정렬([5.18절](#정렬)), preprocessing directive([5.19절](#preprocessing-directive)), 줄 끝 주석의 열 맞춤([12.2절](#주석-형식))이다.
 
 그 밖의 규칙은 사람이 맞춘다. 특히 다음 항목은 clang-format이 고치지 않거나 규칙과 다르게 바꾸므로 직접 확인한다.
 
-- 100열을 넘는 줄은 나누지 않는다([5.2절](#줄-길이)). 이항 연산자 앞에서 나눈 줄은 한 줄로 합치므로, 합친 줄이 100열을 넘을 수 있다.
-- 할당 연산자 뒤나 반환형 뒤에서 나눈 줄([5.3절](#긴-식-나누기), [5.5절](#함수-선언부))과 나눠 쓴 메시지 문자열([5.4절](#사용자에게-보이는-문자열))은 그대로 둔다.
+- 100열을 넘는 줄은 나누지 않는다([5.2절](#줄-길이)). 이항 연산자 앞이나 삼항 연산자의 `?`, `:` 앞에서 나눈 줄은 한 줄로 합치므로, 합친 줄이 100열을 넘을 수 있다.
+- 반환형 뒤에서 나눈 줄([5.5절](#함수-선언부))과 나눠 쓴 메시지 문자열([5.4절](#사용자에게-보이는-문자열))은 그대로 둔다.
+- 할당 연산자 바로 뒤에서 나눈 줄은 추가 들여쓰기가 사라진다. 이런 할당문은 [5.3절](#긴-식-나누기)에 맞게 다시 쓴다.
 - 늘어날 목록의 마지막 쉼표를 더하지 않고, 한 줄에 쓴 designated initializer를 멤버마다 나누지 않는다([5.11절](#중괄호를-이용한-초기화)).
 - 중괄호 없는 본문에 중괄호를 넣지만, 들여쓰기만 맞춰 둔 다음 문장은 본문에 넣지 않는다([5.8절](#중괄호-생략-금지)).
 - 소괄호 없이 중첩한 삼항 연산자는 줄을 나눠 정렬한다([8.8절](#삼항-연산자)). 안쪽 삼항 연산자를 소괄호로 감싸면 한 줄로 둔다.
@@ -6993,6 +7035,8 @@ clang-format -i path/to/file.c
 BasedOnStyle: LLVM
 IndentWidth: 4
 ColumnLimit: 0
+BreakBeforeTernaryOperators: false
+ContinuationIndentWidth: 0
 BreakBeforeBraces: Custom
 BraceWrapping:
     AfterFunction: true
