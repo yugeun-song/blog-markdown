@@ -123,7 +123,7 @@
   - [14.2. clang-tidy](#clang-tidy)
   - [14.3. 컴파일러 경고](#컴파일러-경고)
   - [14.4. 에디터 설정](#에디터-설정)
-- **[15. 참고 자료](#참고-자료)**
+- **[References](#references)**
 
 ## 적용 범위
 
@@ -131,7 +131,7 @@
 
 이 코딩 스타일은 Linux를 플랫폼으로 하는 코드와, Linux도 대상에 포함하는 크로스플랫폼 코드에 쓰는 규약이다. 적용 대상은 C 소스(`.c`, `.h`)와 그 안의 인라인 어셈블리이다.
 
-직접 작성하는 Linux 커널 모듈과 드라이버에는 커널 원본 소스와 별개로 이 코딩 스타일을 적용할 수 있다. 다만 Linux 커널 소스 자체를 커스터마이징할 때는 커널 코딩 스타일을 그대로 따른다. 커널 소스 안에 서로 다른 스타일이 섞이지 않게 하기 위해서이다.
+직접 작성하는 Linux 커널 모듈과 드라이버에는 커널 원본 소스와 별개로 이 코딩 스타일을 적용할 수 있다. 다만 Linux 커널 소스 자체를 커스터마이징할 때는 커널 코딩 스타일을 그대로 따른다[^1]. 커널 소스 안에 서로 다른 스타일이 섞이지 않게 하기 위해서이다.
 
 Windows 전용, FreeBSD 전용, macOS 전용 프로젝트처럼 특정 OS나 아키텍처만 대상으로 하는 프로젝트는 그 OS나 아키텍처의 코딩 스타일을 따른다. 반면 크로스플랫폼 프로젝트에서는 특정 OS에 종속된 코드에도 이 코딩 스타일을 적용한다. 플랫폼마다 독립된 트리로 나누어 구조와 바이너리를 따로 두는 프로젝트는 크로스플랫폼 프로젝트가 아니다. 각 트리는 자기 플랫폼의 스타일을 따른다.
 
@@ -214,7 +214,7 @@ static size_t count_sections(const char *text)
 
 ## 대원칙
 
-이 코딩 스타일의 토대는 Linux 커널 코딩 스타일과 MISRA C 규칙의 일부 아이디어이다. 중괄호, 이름, 선언, 주석의 모양은 커널을 따르되, 들여쓰기는 탭 대신 공백 4칸을 쓴다. MISRA C에서는 중괄호 생략 금지, 쉼표 연산자와 조건 안 할당의 제한, 정수와 포인터의 명시적 비교처럼 실수할 여지를 줄이는 규칙을 가져온다.
+이 코딩 스타일의 토대는 Linux 커널 코딩 스타일과 MISRA C 규칙의 일부 아이디어이다[^1][^2]. 중괄호, 이름, 선언, 주석의 모양은 커널을 따르되, 들여쓰기는 탭 대신 공백 4칸을 쓴다. MISRA C에서는 중괄호 생략 금지, 쉼표 연산자와 조건 안 할당의 제한, 정수와 포인터의 명시적 비교처럼 실수할 여지를 줄이는 규칙을 가져온다.
 
 ### 단순하고 직관적인, 일반적인 코드
 
@@ -279,7 +279,7 @@ static long long sum_clamped(size_t *mut_clipped, const int *samples, size_t cou
 
 ### 이름 충돌 피하기
 
-C 표준과 POSIX 같은 널리 쓰이는 표준의 이름, 그리고 C 키워드와 겹칠 여지가 큰 이름은 쓰지 않는다. 지금은 겹치지 않아도 새 표준이나 라이브러리가 같은 이름을 더하면 빌드가 깨진다. 예를 들어 C23 표준에서 `bool`, `true`, `false`, `nullptr`, `typeof`가 키워드가 되었다. 또 POSIX.1-2024에서는 `strlcpy`와 `strlcat`이 표준 함수가 되었다.
+C 표준과 POSIX 같은 널리 쓰이는 표준의 이름, 그리고 C 키워드와 겹칠 여지가 큰 이름은 쓰지 않는다. 지금은 겹치지 않아도 새 표준이나 라이브러리가 같은 이름을 더하면 빌드가 깨진다. 예를 들어 C23 표준에서 `bool`, `true`, `false`, `nullptr`, `typeof`가 키워드가 되었다([N3220 §6.4.1](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf#page=66))[^3]. 또 POSIX.1-2024에서는 `strlcpy`와 `strlcat`이 표준 함수가 되었다([POSIX.1-2024 XSH `strlcpy`](https://pubs.opengroup.org/onlinepubs/9799919799/functions/strlcpy.html))[^4].
 
 틀린 예:
 
@@ -339,10 +339,10 @@ static size_t copy_string(char *mut_dst, const char *src, size_t dst_size) // [!
 
 기본 표준은 리눅스 커널과 동일한 GNU11(`-std=gnu11`, C11 표준과 GNU 확장)이다. 프로젝트는 필요하면 다른 표준이나 순수 ISO 표준 모드를 골라도 무방하다. 고른 표준은 빌드 설정에 명시한다. 컴파일러 기본값에 의존하지 않고 명시적인 설정을 한다.
 
-- GCC와 Clang에서는 `-std`로 고른다(`-std=gnu11`, `-std=c11`, `-std=c99`, `-std=c17`, `-std=c23`, `-std=gnu99`).
-- MSVC에는 C99 모드가 없다. `/std`를 주지 않은 기본 모드는 C89에 Microsoft 확장을 더한 것이다. 그 확장 가운데 일부가 C99 기능이다. C11 이상은 `/std:c11`, `/std:c17`, `/std:clatest`(`clang-cl`에서는 `/clang:-std=gnu11`)로 고른다. 기본 모드에서는 traditional preprocessor가 동작한다. 표준에 맞는 preprocessor는 `/Zc:preprocessor`로 고른다. `/std:c11`이나 `/std:c17`을 주면 이 preprocessor가 함께 켜진다.
+- GCC와 Clang에서는 `-std`로 고른다(`-std=gnu11`, `-std=c11`, `-std=c99`, `-std=c17`, `-std=c23`, `-std=gnu99`)([GCC C Dialect Options](https://gcc.gnu.org/onlinedocs/gcc/C-Dialect-Options.html); [Clang Users Manual](https://clang.llvm.org/docs/UsersManual.html#differences-between-various-standard-modes))[^5][^6].
+- MSVC에는 C99 모드가 없다. `/std`를 주지 않은 기본 모드는 C89에 Microsoft 확장을 더한 것이다. 그 확장 가운데 일부가 C99 기능이다. C11 이상은 `/std:c11`, `/std:c17`, `/std:clatest`(`clang-cl`에서는 `/clang:-std=gnu11`)로 고른다[^7]. 기본 모드에서는 traditional preprocessor가 동작한다. 표준에 맞는 preprocessor는 `/Zc:preprocessor`로 고른다. `/std:c11`이나 `/std:c17`을 주면 이 preprocessor가 함께 켜진다[^8].
 - Visual Studio 프로젝트에서는 `LanguageStandard_C`(`stdc11`, `stdc17`, `stdclatest`)와 `UseStandardPreprocessor` 속성으로 고른다.
-- CMake에서는 `CMAKE_C_STANDARD`와 `CMAKE_C_EXTENSIONS`로 고른다.
+- CMake에서는 `CMAKE_C_STANDARD`와 `CMAKE_C_EXTENSIONS`로 고른다[^9].
 
 표준 문서와 WG14 공개 초안은 다음과 같다. 대응 관계는 [WG14 프로젝트 페이지](https://www.open-std.org/jtc1/sc22/wg14/www/projects)를 따른다.
 
@@ -380,7 +380,7 @@ set(CMAKE_C_EXTENSIONS ON)
 
 ### 플랫폼 API
 
-스레드, 동기화, atomic 연산처럼 플랫폼마다 구현이 다른 기능에는 그 플랫폼과 컴파일러의 고유 API를 우선해서 쓴다. Linux에서는 POSIX threads(pthread)를, Windows에서는 Win32 API를 쓴다. atomic 연산에는 GCC/Clang에서 `__atomic` builtin을, Windows에서 Win32 API의 Interlocked 함수를 쓴다. C11의 `<threads.h>`와 `<stdatomic.h>`처럼 플랫폼 API 위에 한 겹을 더 씌운 표준 라이브러리는 지양한다.
+스레드, 동기화, atomic 연산처럼 플랫폼마다 구현이 다른 기능에는 그 플랫폼과 컴파일러의 고유 API를 우선해서 쓴다. Linux에서는 POSIX threads(pthread)를([POSIX.1-2024 XSH `pthread_mutex_lock`](https://pubs.opengroup.org/onlinepubs/9799919799/functions/pthread_mutex_lock.html)), Windows에서는 Win32 API를 쓴다[^4][^10]. atomic 연산에는 GCC/Clang에서 `__atomic` builtin을([GCC `__atomic` Builtins](https://gcc.gnu.org/onlinedocs/gcc/_005f_005fatomic-Builtins.html)), Windows에서 Win32 API의 Interlocked 함수를 쓴다[^5][^11]. C11의 `<threads.h>`와 `<stdatomic.h>`처럼 플랫폼 API 위에 한 겹을 더 씌운 표준 라이브러리는 지양한다.
 
 C++나 Rust 같은 언어가 있는데도 C를 쓰는 이유는 어셈블리와 플랫폼에 거의 1:1로 대응하는 투명성 위에 최소한의 추상화만 얹은 구성을 원하기 때문이다. 플랫폼 API를 직접 쓰면 쓸데없는 추상화 계층을 거치지 않고, 동작을 정밀하고 투명하게 제어할 수 있다.
 
@@ -521,7 +521,7 @@ static inline void compiler_barrier(void)
 
 ### implementation-defined behavior
 
-정수 폭, `char`의 부호, 엔디언, 정렬, 패딩 같은 implementation-defined behavior와 플랫폼별 내부 동작에 의존하지 않는다. 의존해야 한다면 주석으로 밝힌다. 다만 대상 플랫폼을 분명히 정한 코드는 그 플랫폼의 동작을 확실하게 가정해도 된다.
+정수 폭, `char`의 부호, 엔디언, 정렬, 패딩 같은 implementation-defined behavior와 플랫폼별 내부 동작에 의존하지 않는다([GCC Integers implementation](https://gcc.gnu.org/onlinedocs/gcc/Integers-implementation.html))[^5]. 의존해야 한다면 주석으로 밝힌다. 다만 대상 플랫폼을 분명히 정한 코드는 그 플랫폼의 동작을 확실하게 가정해도 된다.
 
 틀린 예:
 
@@ -603,7 +603,7 @@ static void read_sensor_sample(struct sensor_sample *mut_sample,
 
 C 표준 함수는 구현체, 문자열과 메모리 안전성, 성능의 trade-off를 판단해서 쓴다. 특히 문자열 함수가 그렇다. 배치 처리, 병렬 처리, 스레드 안전성 등을 확실하게 보장해야 하면 그 기능을 직접 작성한다.
 
-예를 들어 `strtok`은 다음 탐색을 시작할 위치를 함수 안에 저장해 두고 다음 호출에서 이어 쓴다. C11 표준에 따르면 `strtok`은 다른 `strtok` 호출과의 data race를 피하지 않아도 된다(C11 §7.24.5.8 ¶6). 또 `strncat`은 호출할 때마다 대상 문자열의 끝을 처음부터 다시 찾는다. 따라서, 많은 문자열을 차례로 이어 붙이면 이어 붙인 길이의 제곱에 비례하는 시간이 든다.
+예를 들어 `strtok`은 다음 탐색을 시작할 위치를 함수 안에 저장해 두고 다음 호출에서 이어 쓴다. C11 표준에 따르면 `strtok`은 다른 `strtok` 호출과의 data race를 피하지 않아도 된다([C11 §7.24.5.8 ¶6](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf#page=388))[^12]. 또 `strncat`은 호출할 때마다 대상 문자열의 끝을 처음부터 다시 찾는다. 따라서, 많은 문자열을 차례로 이어 붙이면 이어 붙인 길이의 제곱에 비례하는 시간이 든다.
 
 틀린 예:
 
@@ -710,7 +710,7 @@ static void join_words(char *mut_dst, size_t dst_size, const char *const *words,
 
 ### 쓰지 않는 표준 함수
 
-`gets`는 쓰지 않는다. 버퍼 크기를 받지 않아 버퍼 넘침을 막을 수 없다. 또 C11 표준에서 빠졌다.
+`gets`는 쓰지 않는다. 버퍼 크기를 받지 않아 버퍼 넘침을 막을 수 없다. 또 C11 표준에서 빠졌다([N1570 Foreword](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf#page=14))[^12].
 
 틀린 예:
 
@@ -760,7 +760,7 @@ static int read_command(char *mut_line, size_t line_size)
 
 ### 파일 이름
 
-C 소스 파일의 이름은 `.c`로, 헤더 파일의 이름은 `.h`로 끝난다. 이름은 소문자 snake_case로 짓는다. Windows의 예약 이름(`CON`, `PRN`, `AUX`, `NUL`, `COM1`, `LPT1` 등)은 확장자를 붙여도 쓰지 않는다.
+C 소스 파일의 이름은 `.c`로, 헤더 파일의 이름은 `.h`로 끝난다. 이름은 소문자 snake_case로 짓는다. Windows의 예약 이름(`CON`, `PRN`, `AUX`, `NUL`, `COM1`, `LPT1` 등)은 확장자를 붙여도 쓰지 않는다[^13].
 
 틀린 예:
 
@@ -798,9 +798,9 @@ printer.c
 
 ### 인코딩과 줄 끝
 
-파일은 BOM 없는 UTF-8로 인코딩하고, 줄 끝에는 LF를 쓴다. Windows 전용 스크립트(`.bat`, `.ps1`)와 Visual Studio 프로젝트 파일(`.sln`, `.slnx`, `.vcxproj`, `.vcxproj.filters`, `.props`, `.targets`)에만 CRLF를 쓴다. `.gitattributes`와 `.editorconfig`로 이 규칙을 강제할 수 있다.
+파일은 BOM 없는 UTF-8로 인코딩하고, 줄 끝에는 LF를 쓴다. Windows 전용 스크립트(`.bat`, `.ps1`)와 Visual Studio 프로젝트 파일(`.sln`, `.slnx`, `.vcxproj`, `.vcxproj.filters`, `.props`, `.targets`)에만 CRLF를 쓴다. `.gitattributes`와 `.editorconfig`로 이 규칙을 강제할 수 있다[^14][^15].
 
-Git의 `core.autocrlf`는 쓰지 않는다. `core.autocrlf`는 사람마다 다르게 둘 수 있는 로컬 설정이다. 따라서, 이 설정으로는 프로젝트의 줄 끝을 고정할 수 없다. 줄 끝은 프로젝트에 함께 들어가는 `.gitattributes`로 정한다. `.gitattributes`에서 `eol`을 정한 파일은 `core.autocrlf` 값과 상관없이 그 줄 끝으로 checkout된다.
+Git의 `core.autocrlf`는 쓰지 않는다[^16]. `core.autocrlf`는 사람마다 다르게 둘 수 있는 로컬 설정이다. 따라서, 이 설정으로는 프로젝트의 줄 끝을 고정할 수 없다. 줄 끝은 프로젝트에 함께 들어가는 `.gitattributes`로 정한다. `.gitattributes`에서 `eol`을 정한 파일은 `core.autocrlf` 값과 상관없이 그 줄 끝으로 checkout된다.
 
 `text=auto`처럼 Git이 텍스트 여부를 스스로 판정하게 하는 설정도 쓰지 않는다. 자동 판정을 쓰면 Git이 파일 내용을 보고 텍스트 여부를 정한다. 따라서, 경로만 보고는 줄 끝을 알 수 없다. 경로마다 `text`와 `eol`을 직접 정하고, 바이너리 파일은 `binary`로 표시한다.
 
@@ -890,11 +890,11 @@ static void print_temperature(double celsius)
 
 모든 파일은 개행 문자로 끝난다.
 
-C 소스 파일에는 C 표준이 이를 요구한다. 기본 표준인 C99의 §5.1.1.2 ¶1, translation phase 2에 다음 문장이 있다.
+C 소스 파일에는 C 표준이 이를 요구한다. 기본 표준인 C99의 [§5.1.1.2 ¶1](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=22), translation phase 2에 다음 문장이 있다[^17].
 
 > A source file that is not empty shall end in a new-line character, which shall not be immediately preceded by a backslash character before any such splicing takes place.
 
-이 요구를 어기면 C99 §4 ¶2에 따라 undefined behavior가 된다. C99 Annex J.2의 undefined behavior 목록에도 이 경우가 있다. C11과 C23에도 같은 문장이 있다.
+이 요구를 어기면 C99 [§4 ¶2](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=19)에 따라 undefined behavior가 된다[^17]. C99 [Annex J.2](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=504)의 undefined behavior 목록에도 이 경우가 있다[^17]. C11([N1570 §5.1.1.2](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf#page=29))과 C23([N3220 §5.1.1.2](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf#page=24))에도 같은 문장이 있다[^12][^3].
 
 틀린 예:
 
@@ -1048,11 +1048,11 @@ POSIX나 glibc 기능을 쓰는 파일에서는 feature test macro로 그 기능
 
 필요한 기능에 맞는 가장 좁은 매크로를 고른다. 표준 C 기능만 쓰는 파일에는 정의하지 않는다.
 
-- `_POSIX_C_SOURCE`: POSIX 인터페이스를 쓸 때 정의한다. 기본값으로 POSIX.1-2008의 `200809L`을 쓴다. POSIX.1-2024의 값은 `202405L`이다.
-- `_XOPEN_SOURCE`: POSIX의 XSI 확장까지 쓸 때 정의한다. POSIX.1-2008의 값은 `700`, POSIX.1-2024의 값은 `800`이다.
-- `_DEFAULT_SOURCE`: glibc의 기본 기능 집합을 쓸 때 정의한다. 이 집합에는 그 glibc가 지원하는 가장 높은 수준의 POSIX 기능과 BSD, SVID 기능 일부가 들어 있다. 다른 feature test macro를 정의하거나 `-std=c11` 같은 ISO 표준 모드로 컴파일하면 glibc는 이 집합을 끈다.
+- `_POSIX_C_SOURCE`: POSIX 인터페이스를 쓸 때 정의한다. 기본값으로 POSIX.1-2008의 `200809L`을 쓴다. POSIX.1-2024의 값은 `202405L`이다([POSIX.1-2024 XSH 2.2.1.1](https://pubs.opengroup.org/onlinepubs/9799919799/functions/V2_chap02.html#tag_16_02_01_01))[^4].
+- `_XOPEN_SOURCE`: POSIX의 XSI 확장까지 쓸 때 정의한다. POSIX.1-2008의 값은 `700`, POSIX.1-2024의 값은 `800`이다([POSIX.1-2024 XSH 2.2.1.2](https://pubs.opengroup.org/onlinepubs/9799919799/functions/V2_chap02.html#tag_16_02_01_02))[^4].
+- `_DEFAULT_SOURCE`: glibc의 기본 기능 집합을 쓸 때 정의한다. 이 집합에는 그 glibc가 지원하는 가장 높은 수준의 POSIX 기능과 BSD, SVID 기능 일부가 들어 있다. 다른 feature test macro를 정의하거나 `-std=c11` 같은 ISO 표준 모드로 컴파일하면 glibc는 이 집합을 끈다([glibc Feature Test Macros](https://sourceware.org/glibc/manual/latest/html_node/Feature-Test-Macros.html))[^18][^19].
 - `_GNU_SOURCE`: 정의하면 glibc의 모든 기능과 GNU 확장이 켜진다. `_POSIX_C_SOURCE`와 `_XOPEN_SOURCE`도 그 glibc가 지원하는 가장 높은 값으로 함께 정의된다. glibc 2.44에서는 `202405L`과 `800`이다. Linux 전용 파일에서만 쓴다.
-- `WIN32_LEAN_AND_MEAN`, `_WIN32_WINNT`: feature test macro는 아니지만 같은 자리에 둔다. `WIN32_LEAN_AND_MEAN`을 정의하면 `<windows.h>`에서 Cryptography, DDE, RPC, Shell, Windows Sockets 같은 API가 빠진다. `_WIN32_WINNT`는 지원할 가장 낮은 Windows 버전으로 정의한다. Windows 10의 값은 `0x0A00`이다.
+- `WIN32_LEAN_AND_MEAN`, `_WIN32_WINNT`: feature test macro는 아니지만 같은 자리에 둔다. `WIN32_LEAN_AND_MEAN`을 정의하면 `<windows.h>`에서 Cryptography, DDE, RPC, Shell, Windows Sockets 같은 API가 빠진다. `_WIN32_WINNT`는 지원할 가장 낮은 Windows 버전으로 정의한다. Windows 10의 값은 `0x0A00`이다[^20].
 
 틀린 예:
 
@@ -1285,7 +1285,7 @@ static void print_total(long total)
 2. `<...>` 형식: 표준 헤더, 시스템 헤더, 외부 라이브러리 헤더
 3. `"..."` 형식: 프로젝트 안의 헤더
 
-종속성이 있는 헤더는 같은 묶음의 맨 뒤에 두어, 그 헤더에 필요한 헤더보다 뒤에 오게 한다. 예를 들어 GNU Readline의 `<readline/readline.h>`는 `FILE`을 쓰면서 `<stdio.h>`를 스스로 include하지 않는다. 알파벳 순서로는 `<stdio.h>`보다 앞에 오므로 그대로 두면 컴파일 오류가 난다.
+종속성이 있는 헤더는 같은 묶음의 맨 뒤에 두어, 그 헤더에 필요한 헤더보다 뒤에 오게 한다. 예를 들어 GNU Readline의 `<readline/readline.h>`는 `FILE`을 쓰면서 `<stdio.h>`를 스스로 include하지 않는다[^21]. 알파벳 순서로는 `<stdio.h>`보다 앞에 오므로 그대로 두면 컴파일 오류가 난다.
 
 틀린 예:
 
@@ -1331,7 +1331,7 @@ static void print_total(long total)
 
 `#endif` 뒤에는 반드시 가드 이름을 주석으로 단다. 헤더가 길면 `#endif`가 어느 `#ifndef`의 짝인지 바로 보이지 않기 때문이다.
 
-가드 이름 맨 앞에 `_`를 붙이지 않는다. `_`로 시작하고 바로 뒤에 대문자가 오는 이름은 C 표준이 implementation에 예약한 이름이다. 시스템 헤더도 이런 이름을 자주 쓴다. 실제로 glibc의 `<net/if.h>`는 `_NET_IF_H`를 가드로 쓴다. 프로젝트에 `net/if.h`라는 헤더가 있어서 같은 이름을 가드로 쓰면, 두 헤더 가운데 나중에 include한 쪽의 내용이 빠진다. 컴파일러는 이 문제를 오류나 경고로 알리지 않는다.
+가드 이름 맨 앞에 `_`를 붙이지 않는다. `_`로 시작하고 바로 뒤에 대문자가 오는 이름은 C 표준이 implementation에 예약한 이름이다. 시스템 헤더도 이런 이름을 자주 쓴다. 실제로 glibc의 `<net/if.h>`는 `_NET_IF_H`를 가드로 쓴다[^22]. 프로젝트에 `net/if.h`라는 헤더가 있어서 같은 이름을 가드로 쓰면, 두 헤더 가운데 나중에 include한 쪽의 내용이 빠진다. 컴파일러는 이 문제를 오류나 경고로 알리지 않는다.
 
 틀린 예(`util/text.h`):
 
@@ -1397,7 +1397,7 @@ size_t count_words(const char *text);
 
 - 변수의 정의: 헤더를 include하는 translation unit마다 정의가 생겨 링크할 때 `multiple definition` 오류가 난다.
 - `static` 변수: 헤더를 include하는 translation unit마다 별개의 변수가 생긴다. 한 파일에서 바꾼 값이 다른 파일에는 보이지 않는다.
-- `static` 함수: translation unit마다 사본이 생기는 점은 `static inline` 함수와 같다. 다만 그 함수를 쓰지 않는 파일마다 GCC와 Clang이 `-Wunused-function` 경고를 낸다. `static inline` 함수에는 이 경고를 내지 않는다.
+- `static` 함수: translation unit마다 사본이 생기는 점은 `static inline` 함수와 같다. 다만 그 함수를 쓰지 않는 파일마다 GCC와 Clang이 `-Wunused-function` 경고를 낸다([GCC `-Wunused-function`](https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html#index-Wunused-function))[^5]. `static inline` 함수에는 이 경고를 내지 않는다.
 
 틀린 예(`store/inventory.h`):
 
@@ -1776,7 +1776,7 @@ static void blend_image_rows(uint8_t *mut_dst, const uint8_t *src,
 
 ### 함수 중괄호
 
-함수 본문의 여는 중괄호와 닫는 중괄호는 각각 새 줄에 둔다. 들여쓰기는 함수 선언부와 같다.
+함수 본문의 여는 중괄호와 닫는 중괄호는 각각 새 줄에 둔다([Placing Braces and Spaces](https://www.kernel.org/doc/html/latest/process/coding-style.html#placing-braces-and-spaces))[^1]. 들여쓰기는 함수 선언부와 같다.
 
 틀린 예:
 
@@ -1797,9 +1797,9 @@ static int is_leap_year(int year)
 
 ### 제어문과 반복문 중괄호
 
-`if`, `else`, `for`, `while`, `do`, `switch`의 여는 중괄호는 같은 줄 끝에 둔다. 닫는 중괄호는 새 줄에 둔다. 같은 문장이 이어지면 닫는 중괄호 뒤에 붙여 쓴다(`} else {`, `} while (...);`).
+`if`, `else`, `for`, `while`, `do`, `switch`의 여는 중괄호는 같은 줄 끝에 둔다. 닫는 중괄호는 새 줄에 둔다. 같은 문장이 이어지면 닫는 중괄호 뒤에 붙여 쓴다(`} else {`, `} while (...);`)([Placing Braces and Spaces](https://www.kernel.org/doc/html/latest/process/coding-style.html#placing-braces-and-spaces))[^1].
 
-다만 Windows 전용 프로젝트에서는 Windows 관례대로 여는 중괄호를 새 줄에 두는 Allman 스타일을 쓴다.
+다만 Windows 전용 프로젝트에서는 Windows 관례대로 여는 중괄호를 새 줄에 두는 Allman 스타일을 쓴다[^23].
 
 틀린 예:
 
@@ -2401,7 +2401,7 @@ static int sum_distances(const struct point *points, size_t count, bool is_close
 
 ### 포인터 표기
 
-포인터를 선언할 때 `*`는 이름 쪽에 붙인다. 포인터를 돌려주는 함수도 같다. 다만 Windows 전용 프로젝트에서는 Windows 관례대로 `*`를 타입 쪽에 붙인다.
+포인터를 선언할 때 `*`는 이름 쪽에 붙인다([Spaces](https://www.kernel.org/doc/html/latest/process/coding-style.html#spaces))[^1]. 포인터를 돌려주는 함수도 같다. 다만 Windows 전용 프로젝트에서는 Windows 관례대로 `*`를 타입 쪽에 붙인다.
 
 틀린 예:
 
@@ -2645,7 +2645,7 @@ static char get_path_separator(void)
 - 기본 표준인 GNU11(`-std=gnu11`)으로 GCC와 Clang을 주로 쓰는 코드에서는 `asm`을 우선한다. `-std=c11`처럼 순수 ISO C 표준을 엄격하게 지켜야 하는 코드나 그런 모드에서 포함될 공개 헤더에서는 `__asm__`을 쓴다([3.3절](#확장-기능의-표시)).
 - 인라인 어셈블리는 명령 하나를 문자열 하나에 쓴다. 마지막 문자열을 뺀 나머지 문자열의 끝에는 `\n\t`를 붙인다.
 
-`\n\t`는 GCC 매뉴얼의 Extended Asm 절에 나오는 권장 구분자이다. `\n`은 명령 사이의 줄바꿈이다. `\t`는 컴파일러가 출력하는 어셈블리에서 명령을 명령 필드까지 들여쓰는 탭이다. 컴파일러는 asm 문의 마지막 명령 뒤에서 스스로 줄을 바꾼다. 따라서, 마지막 문자열에 `\n\t`를 붙이면 탭만 있는 줄이 하나 더 생긴다.
+`\n\t`는 GCC 매뉴얼의 [Extended Asm](https://gcc.gnu.org/onlinedocs/gcc/Extended-Asm.html#AssemblerTemplate) 절에 나오는 권장 구분자이다[^5]. `\n`은 명령 사이의 줄바꿈이다. `\t`는 컴파일러가 출력하는 어셈블리에서 명령을 명령 필드까지 들여쓰는 탭이다. 컴파일러는 asm 문의 마지막 명령 뒤에서 스스로 줄을 바꾼다. 따라서, 마지막 문자열에 `\n\t`를 붙이면 탭만 있는 줄이 하나 더 생긴다.
 
 틀린 예:
 
@@ -2682,7 +2682,7 @@ static inline uint32_t read_max_cpuid_leaf(void)
 
 ### 함수와 변수의 이름
 
-함수, 변수, 매개변수, struct·union·enum 태그, goto 레이블은 소문자 snake_case로 짓는다. 크로스플랫폼 프로젝트에서는 Windows에 종속된 코드도 이 규칙을 따른다.
+함수, 변수, 매개변수, struct·union·enum 태그, goto 레이블은 소문자 snake_case로 짓는다([Linux kernel Naming](https://www.kernel.org/doc/html/latest/process/coding-style.html#naming))[^1][^24]. 크로스플랫폼 프로젝트에서는 Windows에 종속된 코드도 이 규칙을 따른다.
 
 틀린 예:
 
@@ -2762,7 +2762,7 @@ out_unlock:
 
 ### 매크로와 enumeration constant의 이름
 
-매크로와 enumeration constant는 대문자 snake_case로 짓는다. enumeration constant에 열거형 이름 접두어를 강제하지 않는다.
+매크로와 enumeration constant는 대문자 snake_case로 짓는다[^24]. enumeration constant에 열거형 이름 접두어를 강제하지 않는다.
 
 틀린 예:
 
@@ -2839,7 +2839,7 @@ static const int gs_days_in_month[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 
 ### 이름의 길이와 내용
 
 - external linkage가 있는 이름과 file scope 이름은 뜻이 드러나게 짓는다.
-- 사용 범위가 좁은 지역 변수는 쓰임이 관례로 굳은 짧은 이름으로 지어도 된다(`i`, `n`, `tmp`, `iter` 등).
+- 사용 범위가 좁은 지역 변수는 쓰임이 관례로 굳은 짧은 이름으로 지어도 된다(`i`, `n`, `tmp`, `iter` 등)([Naming](https://www.kernel.org/doc/html/latest/process/coding-style.html#naming))[^1].
 - Hungarian notation처럼 타입을 나타내는 접두어나 접미어를 이름에 붙이지 않는다. 이름은 값의 뜻을 나타낸다.
 - 널리 쓰이는 약어만 쓴다.
 - `l`, `O`처럼 숫자와 혼동되는 한 글자 이름은 쓰지 않는다. 대소문자만 다른 이름도 쓰지 않는다.
@@ -3099,7 +3099,7 @@ static unsigned int issue_ticket(void)
 
 ### typedef
 
-struct, union, enum에 typedef를 붙이는 것은 가능한 한 지양한다. `struct point`처럼 태그를 그대로 쓴다. 특히 enum 타입의 변수는 특별한 이유가 없으면 typedef로 enum임을 감추지 않고 `enum` 태그로 선언한다. typedef는 내부를 감추는 opaque type과 함수 포인터 타입에 어울린다.
+struct, union, enum에 typedef를 붙이는 것은 가능한 한 지양한다([Typedefs](https://www.kernel.org/doc/html/latest/process/coding-style.html#typedefs))[^1]. `struct point`처럼 태그를 그대로 쓴다. 특히 enum 타입의 변수는 특별한 이유가 없으면 typedef로 enum임을 감추지 않고 `enum` 태그로 선언한다. typedef는 내부를 감추는 opaque type과 함수 포인터 타입에 어울린다.
 
 지양하는 예:
 
@@ -3142,13 +3142,13 @@ audio_device *open_audio_device(const char *name, sample_callback on_samples);
 
 ### 예약된 식별자
 
-C 표준은 일부 이름을 implementation이 쓰도록 예약한다. implementation은 컴파일러와 표준 라이브러리를 함께 이르는 C 표준의 용어이다. 표준 헤더와 컴파일러는 내부 매크로와 함수에 이런 이름을 쓴다. 프로그램이 예약된 식별자를 선언하거나 정의하면 undefined behavior이다(C99 §7.1.3 ¶2).
+C 표준은 일부 이름을 implementation이 쓰도록 예약한다. implementation은 컴파일러와 표준 라이브러리를 함께 이르는 C 표준의 용어이다. 표준 헤더와 컴파일러는 내부 매크로와 함수에 이런 이름을 쓴다. 프로그램이 예약된 식별자를 선언하거나 정의하면 undefined behavior이다([C99 §7.1.3 ¶2](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=178))[^17].
 
 다음 이름은 쓰지 않는다.
 
-- `_`와 대문자로 시작하는 이름(`_STORE_CART_H`)과 `__`로 시작하는 이름(`__retry_count`): 어떤 용도로도 예약되어 있다(C99 §7.1.3 ¶1).
-- file scope에서 `_`로 시작하는 이름(`_buffer_size`): file scope 식별자로 예약되어 있다(C99 §7.1.3 ¶1).
-- `_t`로 끝나는 이름(`item_id_t`): POSIX에서는 implementation이 어느 헤더에든 이런 이름을 새로 넣을 수 있다(POSIX.1-2024 XSH 2.2.2). glibc도 이런 이름을 타입 이름용으로 예약한다(glibc 매뉴얼 Reserved Names).
+- `_`와 대문자로 시작하는 이름(`_STORE_CART_H`)과 `__`로 시작하는 이름(`__retry_count`): 어떤 용도로도 예약되어 있다([C99 §7.1.3 ¶1](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=178))[^17].
+- file scope에서 `_`로 시작하는 이름(`_buffer_size`): file scope 식별자로 예약되어 있다([C99 §7.1.3 ¶1](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=178))[^17].
+- `_t`로 끝나는 이름(`item_id_t`): POSIX에서는 implementation이 어느 헤더에든 이런 이름을 새로 넣을 수 있다([POSIX.1-2024 XSH 2.2.2](https://pubs.opengroup.org/onlinepubs/9799919799/functions/V2_chap02.html#tag_16_02_02))[^4]. glibc도 이런 이름을 타입 이름용으로 예약한다([glibc Reserved Names](https://sourceware.org/glibc/manual/latest/html_node/Reserved-Names.html))[^18].
 
 `_POSIX_C_SOURCE`처럼 표준이 사용자에게 정의하라고 정한 feature test macro는 예외이다.
 
@@ -3338,7 +3338,7 @@ static long sum_unpaid(const struct order *orders, size_t count)
 }
 ```
 
-다만 C89를 고른 프로젝트는 예외로 한다. C89는 문장 뒤의 선언과 `for` 초기식 안의 선언을 허용하지 않는다. 따라서, 변수는 쓰이는 가장 좁은 블록의 맨 앞에 선언하고, 반복 변수는 반복문을 감싼 블록의 맨 앞에 선언한다.
+다만 C89를 고른 프로젝트는 예외로 한다. C89는 문장 뒤의 선언과 `for` 초기식 안의 선언을 허용하지 않는다([N1256 Foreword](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=10))[^17]. 따라서, 변수는 쓰이는 가장 좁은 블록의 맨 앞에 선언하고, 반복 변수는 반복문을 감싼 블록의 맨 앞에 선언한다.
 
 C89 프로젝트의 올바른 예:
 
@@ -3644,7 +3644,7 @@ static int is_dirty(unsigned int flags)
 }
 ```
 
-C89에는 `<stdbool.h>`가 없다. 따라서, C89를 고른 프로젝트는 참 거짓 값을 정수 타입으로 다룬다. 이때 `bool`, `true`, `false`를 직접 정의하지 않는다. C23 표준에서 세 이름이 모두 키워드가 되어 충돌하기 때문이다.
+C89에는 `<stdbool.h>`가 없다([N1256 Foreword](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=9))[^17]. 따라서, C89를 고른 프로젝트는 참 거짓 값을 정수 타입으로 다룬다. 이때 `bool`, `true`, `false`를 직접 정의하지 않는다. C23 표준에서 세 이름이 모두 키워드가 되어 충돌하기 때문이다.
 
 C89 프로젝트의 틀린 예:
 
@@ -3669,7 +3669,7 @@ static int gs_is_running = 1;
 - 단독 상수는 `#define`으로 정의한다.
 - 타입이 중요한 상수는 `static const` 객체로 정의한다.
 
-enum의 첫 enumeration constant에는 반드시 값을 명시한다. 첫 값은 생략해도 0이 되지만(C99 §6.7.2.2 ¶3), 값을 명시하면 0에서 시작한다는 의도가 선언에 드러난다.
+enum의 첫 enumeration constant에는 반드시 값을 명시한다. 첫 값은 생략해도 0이 되지만([C99 §6.7.2.2 ¶3](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=117)), 값을 명시하면 0에서 시작한다는 의도가 선언에 드러난다[^17].
 
 C에서 `static const` 객체는 정수 상수식이 아니다(C99 §6.6 ¶6). 따라서, 배열 크기, `case` 레이블, enumeration constant의 값처럼 정수 상수식이 필요한 자리에는 `#define`이나 enum으로 정의한 상수를 쓴다.
 
@@ -3786,7 +3786,7 @@ static void print_extension(const char *file_name)
 - memory-mapped I/O
 - `setjmp` 이후에 읽는 지역 변수
 - 최적화를 막아야 하는 벤치마크 sink
-- 결과를 쓰지 않아도 실행되어야 하거나, 호출할 때마다 다시 실행되어야 하는 인라인 어셈블리(`asm volatile`)
+- 결과를 쓰지 않아도 실행되어야 하거나, 호출할 때마다 다시 실행되어야 하는 인라인 어셈블리(`asm volatile`)([GCC Extended Asm Volatile](https://gcc.gnu.org/onlinedocs/gcc/Extended-Asm.html#Volatile-1))[^5]
 
 스레드 사이의 동기화에는 `volatile`을 쓰지 않고, mutex나 atomic 연산을 쓴다.
 
@@ -4015,7 +4015,7 @@ static int print_histogram(size_t *mut_buckets, size_t bucket_count,
 ### 초기화
 
 - 초깃값이 의미 있는 변수는 선언과 함께 초기화한다.
-- 배열을 선언하면서 0으로 채울 때는 `{ 0 }`으로 초기화한다. 생략한 나머지 원소는 static storage duration 객체처럼 0으로 초기화된다(C99 §6.7.8 ¶21).
+- 배열을 선언하면서 0으로 채울 때는 `{ 0 }`으로 초기화한다. 생략한 나머지 원소는 static storage duration 객체처럼 0으로 초기화된다([C99 §6.7.8 ¶21](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=139))[^17].
 - 구조체는 designated initializer로 초기화하기를 권장한다.
 
 틀린 예:
@@ -4093,7 +4093,7 @@ static void print_default_window(void)
 }
 ```
 
-다만 C89를 고른 프로젝트는 예외로 한다. C89에는 designated initializer가 없으므로, 구조체는 `{ 0 }`으로 0을 채워 선언한 뒤 필요한 멤버에 할당한다.
+다만 C89를 고른 프로젝트는 예외로 한다. C89에는 designated initializer가 없으므로([N1256 Foreword](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=10)), 구조체는 `{ 0 }`으로 0을 채워 선언한 뒤 필요한 멤버에 할당한다[^17].
 
 C89 프로젝트의 올바른 예:
 
@@ -4115,7 +4115,7 @@ static void print_default_window(void)
 }
 ```
 
-실행 중에 값이 정해지는 file scope 변수는 되도록 프로그램 초반부에 초기화한다. 즉, `main`의 앞부분이나 초기화 함수에서 초기화한다. 실행 중에 채우는 구조체, 동적 할당한 메모리, 라이브러리나 OS에서 받아 오는 값이 여기에 해당한다. static storage duration 객체의 초기화식은 상수식이어야 하므로(C99 §6.7.8 ¶4), 이런 값은 정의할 때 초기화식으로 쓸 수 없다. 반면 컴파일할 때 값이 정해지는 상수와 const 표는 정의할 때 초기화한다.
+실행 중에 값이 정해지는 file scope 변수는 되도록 프로그램 초반부에 초기화한다. 즉, `main`의 앞부분이나 초기화 함수에서 초기화한다. 실행 중에 채우는 구조체, 동적 할당한 메모리, 라이브러리나 OS에서 받아 오는 값이 여기에 해당한다. static storage duration 객체의 초기화식은 상수식이어야 하므로([C99 §6.7.8 ¶4](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=137)), 이런 값은 정의할 때 초기화식으로 쓸 수 없다[^17]. 반면 컴파일할 때 값이 정해지는 상수와 const 표는 정의할 때 초기화한다.
 
 올바른 예:
 
@@ -4148,7 +4148,7 @@ int main(void)
 ### 리터럴 표기
 
 - 16진 리터럴은 `0x` 접두어를 소문자로, 16진 숫자를 대문자로 쓴다.
-- 2진 리터럴은 `0b` 접두어를 소문자로 쓴다. 2진 리터럴은 C23 표준에서 정식 문법이 되었다. C17 이하를 고른 프로젝트에서는 GNU 확장이므로 `__extension__`을 붙인다.
+- 2진 리터럴은 `0b` 접두어를 소문자로 쓴다. 2진 리터럴은 C23 표준에서 정식 문법이 되었다([N3220 §6.4.4.1](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf#page=70))[^3]. C17 이하를 고른 프로젝트에서는 GNU 확장이므로 `__extension__`을 붙인다([GCC Binary Constants](https://gcc.gnu.org/onlinedocs/gcc/Binary-constants.html))[^5].
 - 접미어는 모두 대문자로 쓴다(`U`, `L`, `UL`, `ULL`, `F`). 소문자 `l`은 숫자 `1`과 헷갈리기 쉬우므로, 다른 접미어도 함께 대문자로 맞춘다.
 - 부동소수점 리터럴에는 소수점을 쓴다.
 
@@ -4178,7 +4178,7 @@ static const double gs_timeout_s = 2.0;
 
 ### 증감 연산자
 
-증감 연산자는 기본적으로 전위형(`++i`)을 쓴다. 후위형은 이전 값이 꼭 필요할 때만 쓴다. 특별한 이유가 없는 한, 배열 첨자, 함수 인자, 다른 연산자의 피연산자 안에서는 증감 연산자를 쓰지 않고 별도 문장으로 뺀다. 한 식에서 같은 객체를 두 번 이상 수정하지 않는다. 역참조한 대상을 하나 늘리거나 줄일 때는 증감 연산자 대신 `*p += 1`, `*p -= 1`로 쓴다. 대상과 연산이 분명히 나뉘고, `*p++`와 헷갈릴 여지가 없기 때문이다.
+증감 연산자는 기본적으로 전위형(`++i`)을 쓴다. 후위형은 이전 값이 꼭 필요할 때만 쓴다. 특별한 이유가 없는 한, 배열 첨자, 함수 인자, 다른 연산자의 피연산자 안에서는 증감 연산자를 쓰지 않고 별도 문장으로 뺀다. 한 식에서 같은 객체를 두 번 이상 수정하지 않는다([C99 §6.5 ¶2](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=79))[^17]. 역참조한 대상을 하나 늘리거나 줄일 때는 증감 연산자 대신 `*p += 1`, `*p -= 1`로 쓴다. 대상과 연산이 분명히 나뉘고, `*p++`와 헷갈릴 여지가 없기 때문이다.
 
 틀린 예:
 
@@ -4426,8 +4426,8 @@ static uint64_t convert_buffer_address(const unsigned char *buffer, size_t offse
 소괄호의 위치가 달라지면 식의 뜻도 달라진다. 캐스트는 `[]`, `->`, 함수 호출처럼 뒤에 붙는 연산자보다 나중에, 시프트 연산자 같은 이항 연산자보다는 먼저 적용된다. 아래 예에서 `pixels`는 픽셀마다 빨강, 초록, 파랑, 알파 값을 1바이트씩 차례로 담은 버퍼를 가리키는 `const uint8_t *`이다. 이때 다음 식은 모두 뜻이 다르다.
 
 - `(uint32_t)pixels[2]`는 `pixels[2]`를 먼저 읽는다. 첨자 `2`는 2바이트 뒤를 뜻하므로, 첫 픽셀의 파랑 값 하나를 `uint32_t`로 바꾼다.
-- `((const uint32_t *)pixels)[2]`는 포인터를 먼저 바꾼다. 첨자 `2`는 `uint32_t` 2개, 곧 8바이트 뒤를 뜻하므로, 세 번째 픽셀의 4바이트를 한꺼번에 읽는다. 바이트 버퍼를 이렇게 읽으면 strict aliasing 규칙을 어긴다. 주소가 `uint32_t`의 정렬 단위에 맞지 않으면 정렬 요구 사항도 어긴다.
-- `(uint32_t)pixels[3] << 24`는 알파 값을 `uint32_t`로 바꾼 뒤 시프트한다. 반면 `(uint32_t)(pixels[3] << 24)`는 `int`로 승격된 값을 먼저 시프트한다. 따라서, 알파 값이 `0x80` 이상이면 시프트 결과가 `int`의 범위를 넘는다. 이런 시프트는 undefined behavior이다.
+- `((const uint32_t *)pixels)[2]`는 포인터를 먼저 바꾼다. 첨자 `2`는 `uint32_t` 2개, 곧 8바이트 뒤를 뜻하므로, 세 번째 픽셀의 4바이트를 한꺼번에 읽는다. 바이트 버퍼를 이렇게 읽으면 strict aliasing 규칙을 어긴다([C99 §6.5 ¶7](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=80))[^17]. 주소가 `uint32_t`의 정렬 단위에 맞지 않으면 정렬 요구 사항도 어긴다([C99 §6.3.2.3 ¶7](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=59))[^17].
+- `(uint32_t)pixels[3] << 24`는 알파 값을 `uint32_t`로 바꾼 뒤 시프트한다. 반면 `(uint32_t)(pixels[3] << 24)`는 `int`로 승격된 값을 먼저 시프트한다. 따라서, 알파 값이 `0x80` 이상이면 시프트 결과가 `int`의 범위를 넘는다. 이런 시프트는 undefined behavior이다([C99 §6.5.7 ¶4](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=97))[^17].
 
 틀린 예:
 
@@ -4586,7 +4586,7 @@ static void plot_unit_range(void)
 
 ### 널 포인터와 참 거짓 판정
 
-- 널 포인터는 `NULL`로 쓰고, `0`으로 쓰지 않는다. `NULL`로 써야 그 값이 포인터임이 드러난다.
+- 널 포인터는 `NULL`로 쓰고, `0`으로 쓰지 않는다([C99 §6.3.2.3 ¶3](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=59))[^17]. `NULL`로 써야 그 값이 포인터임이 드러난다.
 - 포인터는 `NULL`과, 정수는 `0`과 명시적으로 비교한다.
 - `bool` 값만 그대로 조건에 쓴다.
 
@@ -4890,7 +4890,7 @@ static void copy_to_free_slots(int *mut_slots, size_t capacity, const int *sourc
 - 열거형의 모든 값을 다루는 `switch`에는 `default`를 두지 않는다. 열거형에 새로 더한 enumeration constant의 `case`를 빠뜨리면 `-Wswitch`가 경고한다. `default`가 있으면 이 경고가 나오지 않는다.
 - 그 밖의 모든 `switch`에는 `default`를 둔다.
 - 모든 `case`는 `break`, `return`, `goto`, `continue` 가운데 하나로 끝낸다.
-- 의도한 fallthrough에는 `/* fallthrough */` 주석을 단다. GCC의 `-Wimplicit-fallthrough`가 이 주석을 인식한다.
+- 의도한 fallthrough에는 `/* fallthrough */` 주석을 단다. GCC의 `-Wimplicit-fallthrough`가 이 주석을 인식한다([GCC `-Wimplicit-fallthrough`](https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html#index-Wimplicit-fallthrough))[^5].
 
 틀린 예:
 
@@ -5551,9 +5551,9 @@ static int copy_file(FILE *mut_dst, FILE *mut_src, unsigned char *mut_buffer,
 
 ### inline
 
-`inline`은 실행 시간이 짧은 코드 조각에 붙일지 검토한다. 여러 곳에서 되풀이해 쓰지만 독립된 함수로 이름을 붙이기는 어색하고, 매크로로 쓰기에는 문법, 코드 탐색과 읽기, IDE의 코드 분석 같은 면에서 아쉬운 조각이 그 대상이다. 줄 수가 적어도 실행 시간이 긴 함수에는 붙이지 않는다. 실제로 인라인할지는 컴파일러가 정한다.
+`inline`은 실행 시간이 짧은 코드 조각에 붙일지 검토한다. 여러 곳에서 되풀이해 쓰지만 독립된 함수로 이름을 붙이기는 어색하고, 매크로로 쓰기에는 문법, 코드 탐색과 읽기, IDE의 코드 분석 같은 면에서 아쉬운 조각이 그 대상이다. 줄 수가 적어도 실행 시간이 긴 함수에는 붙이지 않는다([The inline disease](https://www.kernel.org/doc/html/latest/process/coding-style.html#the-inline-disease))[^1]. 실제로 인라인할지는 컴파일러가 정한다.
 
-형태는 `static inline`을 기본으로 하되, `static`을 강제하지는 않는다. `static` 없이 `inline`만 붙인 함수의 정의는 C99 §6.7.4 ¶6에 따라 inline definition이다. 이 정의만으로는 external definition이 생기지 않는다. 따라서, 이런 함수는 `.c` 파일 하나에 `extern inline` 선언을 두어 external definition을 만든다. 그러지 않으면 컴파일러가 인라인하지 않은 호출에서 링크가 실패한다.
+형태는 `static inline`을 기본으로 하되, `static`을 강제하지는 않는다. `static` 없이 `inline`만 붙인 함수의 정의는 [C99 §6.7.4 ¶6](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=124)에 따라 inline definition이다[^17]. 이 정의만으로는 external definition이 생기지 않는다. 따라서, 이런 함수는 `.c` 파일 하나에 `extern inline` 선언을 두어 external definition을 만든다. 그러지 않으면 컴파일러가 인라인하지 않은 호출에서 링크가 실패한다.
 
 예를 들어 GCC와 Clang에서 `-std=gnu11 -O0`으로 빌드하면 링크 단계에서 `undefined reference` 오류가 난다. 반대로 GNU89 모드에서는 헤더를 포함한 파일마다 external definition이 생겨 `multiple definition` 오류가 난다.
 
@@ -5633,7 +5633,7 @@ inline int clamp_percent(int value)
 extern inline int clamp_percent(int value);
 ```
 
-다만 C89를 고른 프로젝트는 예외로 한다. C89에는 `inline`이 없으므로 헤더에 함수를 정의하지 않는다. 함수는 `.c` 파일에 정의하고, 헤더에는 선언만 둔다.
+다만 C89를 고른 프로젝트는 예외로 한다. C89에는 `inline`이 없으므로 헤더에 함수를 정의하지 않는다([N1256 Foreword](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=9))[^17]. 함수는 `.c` 파일에 정의하고, 헤더에는 선언만 둔다.
 
 C89 프로젝트의 올바른 예(`util/color.h`):
 
@@ -5786,7 +5786,7 @@ int main(int argc, char *argv[])
 
 ### 조건부 컴파일
 
-- 어떤 파일을 컴파일할지는 빌드 시스템이 정한다. 소스 안의 `#if`는 구현이 실제로 달라지는 곳에만 둔다.
+- 어떤 파일을 컴파일할지는 빌드 시스템이 정한다. 소스 안의 `#if`는 구현이 실제로 달라지는 곳에만 둔다([Conditional Compilation](https://www.kernel.org/doc/html/latest/process/coding-style.html#conditional-compilation))[^1].
 - 운영체제 이름보다 기능을 기준으로 분기한다. 아키텍처는 컴파일러가 정의한 매크로로 판별한다.
 - `#error`는 "이 환경에서는 올바를 수 없다"는 뜻으로만 쓴다. 알 수 없는 플랫폼은 `unknown` 같은 기본값으로 처리한다.
 - 20줄이 넘는 조건부 컴파일 블록은 `#endif` 뒤에 조건을 주석으로 쓴다.
@@ -6216,6 +6216,8 @@ static int is_valid_index(int index, size_t count)
 #define SECONDS_PER_DAY 86400
 ```
 
+위 주석이 인용한 POSIX 시간의 정의는 [POSIX.1-2024 XBD 4.19](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap04.html#tag_04_19)에 있다[^4].
+
 ```c
 static int publish_file(const char *temp_path, const char *final_path)
 {
@@ -6320,7 +6322,7 @@ static int gs_delay_ms = 250; /* wait between attempts */
 
 ### 함수 주석과 문서 주석
 
-함수 주석은 이름과 시그니처만으로 쓰임이 드러나지 않는 함수와, 외부에 공개하는 API, 라이브러리, 인터페이스 역할을 하는 함수에 단다. 필요하면 Doxygen이나 kernel-doc 같은 문서 주석 형식을 쓸 수 있다.
+함수 주석은 이름과 시그니처만으로 쓰임이 드러나지 않는 함수와, 외부에 공개하는 API, 라이브러리, 인터페이스 역할을 하는 함수에 단다. 필요하면 Doxygen이나 kernel-doc 같은 문서 주석 형식을 쓸 수 있다[^25][^26].
 
 틀린 예:
 
@@ -6393,7 +6395,7 @@ int parse_duration(long *mut_seconds, const char *text);
 
 ### 반환값 검사
 
-실패하면 결과가 달라지는 호출은 반환값을 검사한다. 반환값을 버리는 호출에는 `(void)`를 붙이지 않는다. GCC는 `warn_unused_result` 속성이 붙은 함수의 반환값을 `(void)`로 캐스트해도 경고를 낸다. 따라서, `(void)`는 이식성 있는 경고 억제 수단도 아니다.
+실패하면 결과가 달라지는 호출은 반환값을 검사한다. 반환값을 버리는 호출에는 `(void)`를 붙이지 않는다. GCC는 `warn_unused_result` 속성이 붙은 함수의 반환값을 `(void)`로 캐스트해도 경고를 낸다[^27]. 따라서, `(void)`는 이식성 있는 경고 억제 수단도 아니다.
 
 틀린 예:
 
@@ -6472,7 +6474,7 @@ static long measure_file(const char *path)
 
 ### unused 진단
 
-unused 계열 진단을 소스 코드 안에서 숨기지 않는다. `(void)x;`, unused 속성, 진단 pragma를 쓰지 않고, 진단을 피하려고 이름을 지우지도 않는다. 이 진단을 무시할지, 컴파일러 옵션(`-Wno-unused-parameter`, `/wd4100` 등)으로 끌지는 프로젝트의 재량으로 정한다.
+unused 계열 진단을 소스 코드 안에서 숨기지 않는다. `(void)x;`, unused 속성, 진단 pragma를 쓰지 않고, 진단을 피하려고 이름을 지우지도 않는다. 이 진단을 무시할지, 컴파일러 옵션(`-Wno-unused-parameter`, `/wd4100` 등)으로 끌지는 프로젝트의 재량으로 정한다[^28].
 
 틀린 예:
 
@@ -6834,7 +6836,7 @@ static void push_item(struct stack *mut_stack, int item)
 
 ### static assertion
 
-`_Static_assert`는 C11 표준부터 키워드이다. C11 이후 표준을 고른 프로젝트는 상수 조건을 `_Static_assert`로 컴파일할 때 검사한다. C11 이전 표준을 고른 프로젝트는 런타임 `assert`나 빌드 시스템의 검사로 대신한다.
+`_Static_assert`는 C11 표준부터 키워드이다([N1570 Foreword](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf#page=14))[^12]. C11 이후 표준을 고른 프로젝트는 상수 조건을 `_Static_assert`로 컴파일할 때 검사한다. C11 이전 표준을 고른 프로젝트는 런타임 `assert`나 빌드 시스템의 검사로 대신한다.
 
 올바른 예(C11 이후):
 
@@ -6866,7 +6868,7 @@ static void check_record_layout(void)
 ### 종료
 
 - 복구할 수 없는 내부 오류가 나면 `return`이나 `exit()`로 끝낸다.
-- 사용자 입력이나 환경 때문에 계속할 수 없으면 메시지를 출력하고 `EXIT_FAILURE`로 끝낸다. 이때 `main`에서는 `return EXIT_FAILURE;`로 끝내고, `main`이 아닌 함수에서는 `exit(EXIT_FAILURE);`로 끝낸다. 처음 호출된 `main`에서 반환하면 그 반환값으로 `exit`를 부른 것과 같기 때문이다(C99 §5.1.2.2.3 ¶1). 반면 다른 함수에서 반환하면 호출한 함수로 돌아갈 뿐이다.
+- 사용자 입력이나 환경 때문에 계속할 수 없으면 메시지를 출력하고 `EXIT_FAILURE`로 끝낸다. 이때 `main`에서는 `return EXIT_FAILURE;`로 끝내고, `main`이 아닌 함수에서는 `exit(EXIT_FAILURE);`로 끝낸다. 처음 호출된 `main`에서 반환하면 그 반환값으로 `exit`를 부른 것과 같기 때문이다([C99 §5.1.2.2.3 ¶1](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=25))[^17]. 반면 다른 함수에서 반환하면 호출한 함수로 돌아갈 뿐이다.
 
 틀린 예:
 
@@ -6985,24 +6987,24 @@ int main(int argc, char *argv[])
 
 ### clang-format
 
-서식 검사와 정리에는 프로젝트 루트의 `.clang-format`을 쓸 수 있다. 커밋하기 전에 바꾼 파일을 검사한다. Visual Studio도 파일에서 가장 가까운 `.clang-format`으로 서식을 맞춘다.
+서식 검사와 정리에는 프로젝트 루트의 `.clang-format`을 쓸 수 있다. 커밋하기 전에 바꾼 파일을 검사한다. Visual Studio도 파일에서 가장 가까운 `.clang-format`으로 서식을 맞춘다[^29].
 
 clang-format의 기본 동작이 이 문서의 규칙과 어긋나면, clang-format 전체를 끄지 않고 그 동작을 정하는 설정만 골라 바꾼다. 루트 `.clang-format`의 설정은 다음과 같다.
 
-- `BasedOnStyle: LLVM`과 `IndentWidth: 4`: LLVM 스타일을 바탕으로 하고, 들여쓰기를 공백 4칸으로 바꾼다([5.1절](#들여쓰기)).
-- `ColumnLimit: 0`: 줄은 사람이 나눈다([5.2절](#줄-길이), [5.3절](#긴-식-나누기)). clang-format은 사람이 나눈 줄을 대부분 그대로 두고, 들여쓰기와 정렬만 맞춘다.
+- [`BasedOnStyle`](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#basedonstyle)`: LLVM`과 `IndentWidth: 4`: LLVM 스타일을 바탕으로 하고, 들여쓰기를 공백 4칸으로 바꾼다([5.1절](#들여쓰기))[^30].
+- [`ColumnLimit`](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#columnlimit)`: 0`: 줄은 사람이 나눈다([5.2절](#줄-길이), [5.3절](#긴-식-나누기))[^30]. clang-format은 사람이 나눈 줄을 대부분 그대로 두고, 들여쓰기와 정렬만 맞춘다.
 - `BreakBeforeTernaryOperators: false`: 나눈 삼항 연산자 식의 `?`와 `:`를 줄 끝에 둔다([5.3절](#긴-식-나누기)).
 - `ContinuationIndentWidth: 0`: 나눈 삼항 연산자 식의 두 번째와 세 번째 피연산자를 더 들여쓰지 않고 조건식과 같은 열에서 시작한다([5.3절](#긴-식-나누기)).
 - `BracedInitializerIndentWidth: 4`: 중첩된 중괄호 초기화의 원소를 한 단계 들여쓴다([5.11절](#중괄호를-이용한-초기화)). 이 설정이 없으면 `ContinuationIndentWidth: 0` 때문에 원소가 들여쓰이지 않는다.
-- `BreakBeforeBraces: Custom`과 `BraceWrapping`의 `AfterFunction: true`: 함수 본문의 여는 중괄호만 새 줄에 둔다([5.6절](#함수-중괄호), [5.7절](#제어문과-반복문-중괄호)).
-- `InsertBraces: true`: 제어문과 반복문의 본문을 중괄호로 감싼다([5.8절](#중괄호-생략-금지)).
-- `AllowShortFunctionsOnASingleLine`의 `Empty: false`, `Inline: false`, `Other: false`: 짧은 함수의 본문을 한 줄로 합치지 않는다([5.6절](#함수-중괄호)).
-- `AllowShortEnumsOnASingleLine: false`: enum의 원소를 한 줄로 합치지 않는다([5.11절](#중괄호를-이용한-초기화)).
+- `BreakBeforeBraces: Custom`과 [`BraceWrapping`](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#bracewrapping)의 `AfterFunction: true`: 함수 본문의 여는 중괄호만 새 줄에 둔다([5.6절](#함수-중괄호), [5.7절](#제어문과-반복문-중괄호))[^30].
+- [`InsertBraces`](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#insertbraces)`: true`: 제어문과 반복문의 본문을 중괄호로 감싼다([5.8절](#중괄호-생략-금지))[^30].
+- [`AllowShortFunctionsOnASingleLine`](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#allowshortfunctionsonasingleline)의 `Empty: false`, `Inline: false`, `Other: false`: 짧은 함수의 본문을 한 줄로 합치지 않는다([5.6절](#함수-중괄호))[^30].
+- [`AllowShortEnumsOnASingleLine`](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#allowshortenumsonasingleline)`: false`: enum의 원소를 한 줄로 합치지 않는다([5.11절](#중괄호를-이용한-초기화))[^30].
 - `Cpp11BracedListStyle: Block`: 중괄호 초기화 목록의 안쪽에 공백을 둔다([5.11절](#중괄호를-이용한-초기화)).
-- `AlignTrailingComments`의 `Kind: Never`: 줄 끝 주석을 열에 맞추지 않는다([5.18절](#정렬)).
-- `AlignEscapedNewlines: Left`: 여러 줄 매크로의 줄 끝 `\`를 같은 열에 맞춘다([5.18절](#정렬)).
-- `IndentPPDirectives: None`: 중첩된 조건부 컴파일 블록 안에서도 directive를 들여쓰지 않고 줄의 맨 앞에 붙인다([5.19절](#preprocessing-directive)).
-- `IncludeBlocks: Regroup`과 `IncludeCategories`: include를 유형별로 묶어 정렬한다([4.8절](#include-순서)). clang-format은 main header를 category 0으로 분류해 맨 앞에 둔다. 종속성이 있는 헤더는 다른 `<...>` 헤더와 같은 `Priority`에 더 큰 `SortPriority`를 주어 같은 묶음의 맨 뒤로 보낸다. 이때 `"..."` 묶음의 `Priority`는 그 `SortPriority`보다 크게 둔다.
+- [`AlignTrailingComments`](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#aligntrailingcomments)의 `Kind: Never`: 줄 끝 주석을 열에 맞추지 않는다([5.18절](#정렬))[^30].
+- [`AlignEscapedNewlines`](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#alignescapednewlines)`: Left`: 여러 줄 매크로의 줄 끝 `\`를 같은 열에 맞춘다([5.18절](#정렬))[^30].
+- [`IndentPPDirectives`](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#indentppdirectives)`: None`: 중첩된 조건부 컴파일 블록 안에서도 directive를 들여쓰지 않고 줄의 맨 앞에 붙인다([5.19절](#preprocessing-directive))[^30].
+- `IncludeBlocks: Regroup`과 [`IncludeCategories`](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#includecategories): include를 유형별로 묶어 정렬한다([4.8절](#include-순서))[^30]. clang-format은 main header를 category 0으로 분류해 맨 앞에 둔다([`IncludeIsMainRegex`](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#includeismainregex))[^30]. 종속성이 있는 헤더는 다른 `<...>` 헤더와 같은 `Priority`에 더 큰 `SortPriority`를 주어 같은 묶음의 맨 뒤로 보낸다. 이때 `"..."` 묶음의 `Priority`는 그 `SortPriority`보다 크게 둔다.
 - `InsertNewlineAtEOF: true`: 파일 끝에 개행이 없으면 더한다([4.4절](#마지막-개행)).
 
 이 설정으로 clang-format이 맞추는 규칙은 마지막 개행([4.4절](#마지막-개행)), C 소스의 공백 문자([4.5절](#공백-문자)), include 순서([4.8절](#include-순서)), 들여쓰기([5.1절](#들여쓰기)), 소괄호 안에서 나눈 줄과 나눈 삼항 연산자 식의 정렬([5.3절](#긴-식-나누기)), 중괄호의 위치([5.6절](#함수-중괄호)~[5.10절](#범위를-좁히는-블록)), 중괄호 초기화 목록 안쪽의 공백([5.11절](#중괄호를-이용한-초기화)), `switch`와 goto 레이블([5.12절](#switch와-case), [5.13절](#goto-레이블)), 공백과 포인터 표기([5.14절](#공백), [5.15절](#포인터-표기)), 한 줄에 한 문장([5.16절](#한-줄에는-가능한-한-문장만)), 정렬([5.18절](#정렬)), preprocessing directive([5.19절](#preprocessing-directive)), 줄 끝 주석의 열 맞춤([12.2절](#주석-형식))이다.
@@ -7017,11 +7019,11 @@ clang-format의 기본 동작이 이 문서의 규칙과 어긋나면, clang-for
 - 소괄호 없이 중첩한 삼항 연산자는 줄을 나눠 정렬한다([8.8절](#삼항-연산자)). 안쪽 삼항 연산자를 소괄호로 감싸면 한 줄로 둔다.
 - 빈 줄([5.17절](#빈-줄))과 인라인 어셈블리의 문자열([5.20절](#gccclang-인라인-어셈블리))은 고치지 않는다.
 
-종속성 코드의 디렉터리에는 `DisableFormat: true`만 담은 `.clang-format`과 그 코드에 맞춘 `.editorconfig`를 둔다([1.2절](#프로젝트와-종속성의-코딩-스타일-차이)). 이 `.editorconfig`에는 `root = true`를 넣는다. 그러지 않으면 프로젝트 루트의 `.editorconfig`에서 줄 끝 공백 제거 같은 설정을 물려받는다.
+종속성 코드의 디렉터리에는 [`DisableFormat`](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#disableformat)`: true`만 담은 `.clang-format`과 그 코드에 맞춘 `.editorconfig`를 둔다([1.2절](#프로젝트와-종속성의-코딩-스타일-차이))[^30]. 이 `.editorconfig`에는 `root = true`를 넣는다[^31][^15]. 그러지 않으면 프로젝트 루트의 `.editorconfig`에서 줄 끝 공백 제거 같은 설정을 물려받는다.
 
 플랫폼마다 독립된 트리로 나눈 프로젝트([1.1절](#적용-대상))는 트리마다 그 플랫폼의 스타일을 담은 `.clang-format`을 나란히 둔다. clang-format은 파일에서 가장 가까운 `.clang-format`을 쓰므로, 한 트리의 설정이 다른 트리에 섞이지 않는다. `.editorconfig`는 상위 디렉터리의 `.editorconfig`와 설정이 합쳐지므로, 트리마다 둔 `.editorconfig`에는 `root = true`를 넣는다.
 
-종속성 코드가 프로젝트 코드와 같은 디렉터리에 있으면, 프로젝트 루트의 `.clang-format-ignore`에 종속성 파일의 경로를 적고, 루트 `.editorconfig`에는 종속성 파일만 고르는 섹션을 따로 둔다. clang-format은 `.clang-format-ignore`에 적힌 파일을 건너뛴다.
+종속성 코드가 프로젝트 코드와 같은 디렉터리에 있으면, 프로젝트 루트의 `.clang-format-ignore`에 종속성 파일의 경로를 적고, 루트 `.editorconfig`에는 종속성 파일만 고르는 섹션을 따로 둔다. clang-format은 `.clang-format-ignore`에 적힌 파일을 건너뛴다([`.clang-format-ignore`](https://clang.llvm.org/docs/ClangFormat.html#clang-format-ignore))[^32].
 
 올바른 예:
 
@@ -7114,13 +7116,13 @@ trim_trailing_whitespace = false
 
 ### clang-tidy
 
-이름 규칙([6장](#이름))은 프로젝트 루트의 `.clang-tidy`에서 `readability-identifier-naming`으로 검사한다. 예약된 식별자([6.10절](#예약된-식별자))는 `bugprone-reserved-identifier`로, 선언과 정의의 매개변수 이름([10.1절](#매개변수-목록))은 `readability-inconsistent-declaration-parameter-name`으로 검사한다.
+이름 규칙([6장](#이름))은 프로젝트 루트의 `.clang-tidy`에서 [`readability-identifier-naming`](https://clang.llvm.org/extra/clang-tidy/checks/readability/identifier-naming.html)으로 검사한다[^33]. 예약된 식별자([6.10절](#예약된-식별자))는 [`bugprone-reserved-identifier`](https://clang.llvm.org/extra/clang-tidy/checks/bugprone/reserved-identifier.html)로, 선언과 정의의 매개변수 이름([10.1절](#매개변수-목록))은 [`readability-inconsistent-declaration-parameter-name`](https://clang.llvm.org/extra/clang-tidy/checks/readability/inconsistent-declaration-parameter-name.html)으로 검사한다[^33].
 
 포인터 매개변수의 `mut_` 접두어([10.3절](#포인터-매개변수))는 clang-tidy로 검사할 수 없다. `readability-identifier-naming`은 포인터 매개변수를 매개변수 자체의 `const` 여부로만 나누고, 대상의 `const` 여부로는 나누지 않기 때문이다.
 
 매개변수 자체에 붙은 `const`([10.3절](#포인터-매개변수))는 `readability-avoid-const-params-in-decls`로 검사한다. 이 검사는 함수 선언만 보고, 함수 정의와 함수 포인터 타입의 매개변수는 보지 않는다.
 
-Visual Studio는 코드 분석 설정에서 Enable Clang-Tidy를 켜면 같은 `.clang-tidy`로 clang-tidy를 실행한다. CMake 프로젝트는 `CMakePresets.json`의 Visual Studio vendor 설정에 `enableClangTidyCodeAnalysis`를 두어 켠다.
+Visual Studio는 코드 분석 설정에서 Enable Clang-Tidy를 켜면 같은 `.clang-tidy`로 clang-tidy를 실행한다[^34]. CMake 프로젝트는 `CMakePresets.json`의 Visual Studio vendor 설정에 `enableClangTidyCodeAnalysis`를 두어 켠다.
 
 올바른 예:
 
@@ -7130,17 +7132,17 @@ clang-tidy path/to/file.c -- -std=gnu11
 
 ### 컴파일러 경고
 
-- GCC와 GNU 드라이버 Clang(Windows용 `clang` 포함)은 `-Wall -Wextra -pedantic -Wshadow -Wformat -Werror=format-security`로 빌드한다. GNU11(`-std=gnu11`)에서 `asm`을 쓸 때 Clang은 `-pedantic` 아래 `-Wlanguage-extension-token` 경고를 내므로 Clang 빌드와 `clangd`·`clang-tidy`에는 `-Wno-language-extension-token`을 덧붙인다.
-- MSVC는 `/W4`로 빌드한다. `/W4`에는 shadowing 경고 C4456, C4457, C4459가 들어 있다. MSVC에는 C용 `-pedantic`에 해당하는 옵션이 없다. 언어 확장을 끄는 `/Za`를 주면 컴파일러가 C89만 받아들인다.
-- clang-cl은 `/W4 -Wshadow /clang:-pedantic`으로 빌드한다. clang-cl에서 `/W4`를 주면 `-Wall -Wextra`만 켜진다.
+- GCC와 GNU 드라이버 Clang(Windows용 `clang` 포함)은 `-Wall -Wextra -pedantic -Wshadow -Wformat -Werror=format-security`로 빌드한다([GCC Warning Options](https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html))[^5]. GNU11(`-std=gnu11`)에서 `asm`을 쓸 때 Clang은 `-pedantic` 아래 `-Wlanguage-extension-token` 경고를 내므로 Clang 빌드와 `clangd`·`clang-tidy`에는 `-Wno-language-extension-token`을 덧붙인다.
+- MSVC는 `/W4`로 빌드한다[^35]. `/W4`에는 shadowing 경고 C4456, C4457, C4459가 들어 있다[^36][^37][^38]. MSVC에는 C용 `-pedantic`에 해당하는 옵션이 없다. 언어 확장을 끄는 `/Za`를 주면 컴파일러가 C89만 받아들인다[^39].
+- clang-cl은 `/W4 -Wshadow /clang:-pedantic`으로 빌드한다. clang-cl에서 `/W4`를 주면 `-Wall -Wextra`만 켜진다([Clang `clang-cl`](https://clang.llvm.org/docs/UsersManual.html#clang-cl))[^6].
 - unused 계열을 뺀 경고는 모두 고친다([13.2절](#unused-진단)).
 - `-Werror`와 `/WX`는 쓰지 않는다. 다만 포맷 문자열 보안 경고(`-Werror=format-security`)처럼 보안 결함으로 이어지는 개별 경고만 예외로 둘 수 있다.
 
-Visual Studio 프로젝트는 이 옵션을 트리 루트 디렉터리의 `Directory.Build.targets`에서 받는다. MSBuild는 각 프로젝트에서 가장 가까운 `Directory.Build.targets`를 프로젝트 파일 다음에 가져온다. 따라서, 나중에 더한 프로젝트를 포함해 트리의 모든 프로젝트가 이 설정을 받는다. 프로젝트 템플릿이 적는 `WarningLevel`도 이 설정으로 바뀐다.
+Visual Studio 프로젝트는 이 옵션을 트리 루트 디렉터리의 `Directory.Build.targets`에서 받는다. MSBuild는 각 프로젝트에서 가장 가까운 `Directory.Build.targets`를 프로젝트 파일 다음에 가져온다[^40][^41]. 따라서, 나중에 더한 프로젝트를 포함해 트리의 모든 프로젝트가 이 설정을 받는다. 프로젝트 템플릿이 적는 `WarningLevel`도 이 설정으로 바뀐다.
 
 `Directory.Build.props`는 이 용도에 맞지 않는다. MSBuild가 `Directory.Build.props`를 프로젝트 파일보다 먼저 가져오므로, 거기에 둔 값은 템플릿 값에 밀린다.
 
-unused 계열 진단만 모아 볼 때는 그 진단만 걸러 따로 검사한다. GCC는 `-fsyntax-only`로 검사하면 `-Wunused-function`을 내지 않으므로, 오브젝트 코드까지 컴파일한 뒤 `-Wunused`가 붙은 진단만 고른다. Clang은 `-Wno-everything`으로 모든 경고를 끈 뒤 unused 계열만 다시 켠다. 어느 파일에서도 쓰지 않는 external linkage 함수는 컴파일러가 찾지 못하므로, Cppcheck의 `unusedFunction` 검사로 프로젝트 전체를 검사한다.
+unused 계열 진단만 모아 볼 때는 그 진단만 걸러 따로 검사한다. GCC는 `-fsyntax-only`로 검사하면 `-Wunused-function`을 내지 않으므로, 오브젝트 코드까지 컴파일한 뒤 `-Wunused`가 붙은 진단만 고른다([GCC Warning Options](https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html))[^5]. Clang은 `-Wno-everything`으로 모든 경고를 끈 뒤 unused 계열만 다시 켠다([Clang `-Wunused`](https://clang.llvm.org/docs/DiagnosticsReference.html#wunused))[^42]. 어느 파일에서도 쓰지 않는 external linkage 함수는 컴파일러가 찾지 못하므로, Cppcheck의 `unusedFunction` 검사로 프로젝트 전체를 검사한다[^43].
 
 올바른 예:
 
@@ -7195,7 +7197,7 @@ cppcheck --std=c11 --enable=style --addon=misra.py --quiet src/ 2>&1 | grep 'mis
 
 ### 에디터 설정
 
-C 소스와 헤더의 인코딩, 줄 끝, 들여쓰기, 마지막 개행, 줄 끝 공백 규칙은 `.editorconfig`로 에디터에 알린다. Visual Studio는 이 핵심 EditorConfig 속성을 자체 텍스트 편집기 설정보다 앞서 적용한다. 프로젝트 안의 줄 끝은 `.gitattributes`로 고정한다. 에디터 설정은 이 두 파일에만 두고, 소스 파일에 에디터 modeline을 넣지 않는다.
+C 소스와 헤더의 인코딩, 줄 끝, 들여쓰기, 마지막 개행, 줄 끝 공백 규칙은 `.editorconfig`로 에디터에 알린다[^31]. Visual Studio는 이 핵심 EditorConfig 속성을 자체 텍스트 편집기 설정보다 앞서 적용한다[^15]. 프로젝트 안의 줄 끝은 `.gitattributes`로 고정한다. 에디터 설정은 이 두 파일에만 두고, 소스 파일에 에디터 modeline을 넣지 않는다.
 
 올바른 예:
 
@@ -7214,75 +7216,48 @@ trim_trailing_whitespace = true
 end_of_line = crlf
 ```
 
-## 참고 자료
+## References
 
-- C99 Foreword: N1256의 [PDF 9쪽](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=9), [PDF 10쪽](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=10) ([7.2절](#선언-위치), [7.6절](#참-거짓-값), [7.11절](#초기화), [10.6절](#inline))
-- C99: [ISO/IEC 9899:1999](https://www.iso.org/standard/29237.html). WG14 공개 초안 N1256의 [§5.1.1.2](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=22), [§4](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=19), [Annex J.2](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=504) ([4.4절](#마지막-개행))
-- C99 §6.3.2.3: N1256의 [PDF 59쪽](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=59) ([8.5절](#우선순위-괄호), [8.7절](#널-포인터와-참-거짓-판정))
-- C99 §6.5: N1256의 [PDF 79쪽](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=79), [PDF 80쪽](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=80) ([8.2절](#증감-연산자), [8.5절](#우선순위-괄호))
-- C99 §6.5.7: N1256의 [PDF 97쪽](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=97) ([8.5절](#우선순위-괄호))
-- C99 §6.7.2.2: N1256의 [PDF 117쪽](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=117) ([7.7절](#상수))
-- C99 §6.7.4: N1256의 [PDF 124쪽](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=124) ([10.6절](#inline))
-- C99 §6.7.8: N1256의 [PDF 137쪽](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=137), [PDF 139쪽](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=139) ([7.11절](#초기화))
-- C99 §7.1.3: N1256의 [PDF 178쪽](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=178) ([6.10절](#예약된-식별자))
-- C99 §5.1.2.2.3: N1256의 [PDF 25쪽](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=25) ([13.8절](#종료))
-- C11 Foreword: N1570의 [PDF 14쪽](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf#page=14) ([3.6절](#쓰지-않는-표준-함수), [13.7절](#static-assertion))
-- C11: WG14 공개 초안 N1570의 [§5.1.1.2](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf#page=29) ([4.4절](#마지막-개행))
-- C11 §7.24.5.8: N1570의 [PDF 388쪽](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf#page=388) ([3.5절](#표준-함수의-선택))
-- C23: WG14 공개 초안 N3220의 [§5.1.1.2](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf#page=24) ([4.4절](#마지막-개행))
-- C23 §6.4.1: N3220의 [PDF 66쪽](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf#page=66) ([2.2절](#이름-충돌-피하기))
-- C23 §6.4.4.1: N3220의 [PDF 70쪽](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf#page=70) ([8.1절](#리터럴-표기))
-- POSIX.1-2024 XBD [4.19](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap04.html#tag_04_19) ([12.1절](#주석의-양과-내용))
-- POSIX.1-2024 XSH [2.2.1.1](https://pubs.opengroup.org/onlinepubs/9799919799/functions/V2_chap02.html#tag_16_02_01_01), [2.2.1.2](https://pubs.opengroup.org/onlinepubs/9799919799/functions/V2_chap02.html#tag_16_02_01_02) ([4.7절](#feature-test-macro))
-- POSIX.1-2024 XSH [2.2.2](https://pubs.opengroup.org/onlinepubs/9799919799/functions/V2_chap02.html#tag_16_02_02) ([6.10절](#예약된-식별자))
-- POSIX.1-2024 XSH [strlcpy](https://pubs.opengroup.org/onlinepubs/9799919799/functions/strlcpy.html) ([2.2절](#이름-충돌-피하기))
-- POSIX.1-2024 XSH [pthread_mutex_lock](https://pubs.opengroup.org/onlinepubs/9799919799/functions/pthread_mutex_lock.html) ([3.2절](#플랫폼-api))
-- glibc 매뉴얼 [Feature Test Macros](https://sourceware.org/glibc/manual/latest/html_node/Feature-Test-Macros.html) ([4.7절](#feature-test-macro))
-- glibc 매뉴얼 [Reserved Names](https://sourceware.org/glibc/manual/latest/html_node/Reserved-Names.html) ([6.10절](#예약된-식별자))
-- glibc 소스 [sysdeps/gnu/net/if.h](https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/gnu/net/if.h;hb=HEAD) ([4.9절](#include-guard))
-- Linux man-pages [feature_test_macros(7)](https://man7.org/linux/man-pages/man7/feature_test_macros.7.html) ([4.7절](#feature-test-macro))
-- GCC 매뉴얼 [C Dialect Options](https://gcc.gnu.org/onlinedocs/gcc/C-Dialect-Options.html) ([3.1절](#언어-표준))
-- GCC 매뉴얼 [Built-in Functions for Memory Model Aware Atomic Operations](https://gcc.gnu.org/onlinedocs/gcc/_005f_005fatomic-Builtins.html) ([3.2절](#플랫폼-api))
-- GCC 매뉴얼 [Integers implementation](https://gcc.gnu.org/onlinedocs/gcc/Integers-implementation.html) ([3.4절](#implementation-defined-behavior))
-- GCC 매뉴얼 [-Wunused-function](https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html#index-Wunused-function) ([4.10절](#헤더의-내용))
-- GCC 매뉴얼 [Extended Asm](https://gcc.gnu.org/onlinedocs/gcc/Extended-Asm.html#AssemblerTemplate) ([5.20절](#gccclang-인라인-어셈블리))
-- GCC 매뉴얼 Extended Asm의 [Volatile](https://gcc.gnu.org/onlinedocs/gcc/Extended-Asm.html#Volatile-1) ([7.9절](#register와-volatile))
-- GCC 매뉴얼 [Binary Constants using the ‘0b’ Prefix](https://gcc.gnu.org/onlinedocs/gcc/Binary-constants.html) ([8.1절](#리터럴-표기))
-- GCC 매뉴얼 [-Wimplicit-fallthrough](https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html#index-Wimplicit-fallthrough) ([9.1절](#switch))
-- GCC Bugzilla [Bug 66425](https://gcc.gnu.org/bugzilla/show_bug.cgi?id=66425) ([13.1절](#반환값-검사))
-- GCC 매뉴얼 [Warning Options](https://gcc.gnu.org/onlinedocs/gcc/Warning-Options.html) ([14.3절](#컴파일러-경고))
-- Clang 매뉴얼 [Differences between various standard modes](https://clang.llvm.org/docs/UsersManual.html#differences-between-various-standard-modes) ([3.1절](#언어-표준))
-- Clang 문서 [Diagnostic flags: -Wunused](https://clang.llvm.org/docs/DiagnosticsReference.html#wunused) ([14.3절](#컴파일러-경고))
-- Microsoft [/std (Specify Language Standard Version)](https://learn.microsoft.com/en-us/cpp/build/reference/std-specify-language-standard-version), [/Zc:preprocessor (Enable preprocessor conformance mode)](https://learn.microsoft.com/en-us/cpp/build/reference/zc-preprocessor) ([3.1절](#언어-표준))
-- CMake 소스 [Modules/Compiler/MSVC-C.cmake](https://gitlab.kitware.com/cmake/cmake/-/blob/master/Modules/Compiler/MSVC-C.cmake) ([3.1절](#언어-표준))
-- Microsoft [Slim Reader/Writer (SRW) Locks](https://learn.microsoft.com/en-us/windows/win32/sync/slim-reader-writer--srw--locks), [InterlockedIncrement](https://learn.microsoft.com/en-us/windows/win32/api/winnt/nf-winnt-interlockedincrement) ([3.2절](#플랫폼-api))
-- clang-format [IncludeCategories](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#includecategories), [IncludeIsMainRegex](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#includeismainregex) ([14.1절](#clang-format))
-- clang-format [AlignEscapedNewlines](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#alignescapednewlines), [AlignTrailingComments](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#aligntrailingcomments), [AllowShortEnumsOnASingleLine](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#allowshortenumsonasingleline), [AllowShortFunctionsOnASingleLine](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#allowshortfunctionsonasingleline), [IndentPPDirectives](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#indentppdirectives) ([14.1절](#clang-format))
-- clang-format [ColumnLimit](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#columnlimit), [DisableFormat](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#disableformat), [BasedOnStyle](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#basedonstyle), [BraceWrapping](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#bracewrapping), [InsertBraces](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#insertbraces) ([14.1절](#clang-format))
-- clang-format [.clang-format-ignore](https://clang.llvm.org/docs/ClangFormat.html#clang-format-ignore) ([14.1절](#clang-format))
-- clang-tidy [bugprone-reserved-identifier](https://clang.llvm.org/extra/clang-tidy/checks/bugprone/reserved-identifier.html), [readability-identifier-naming](https://clang.llvm.org/extra/clang-tidy/checks/readability/identifier-naming.html), [readability-inconsistent-declaration-parameter-name](https://clang.llvm.org/extra/clang-tidy/checks/readability/inconsistent-declaration-parameter-name.html) ([14.2절](#clang-tidy))
-- Cppcheck [Manual](https://cppcheck.sourceforge.io/manual.pdf) ([14.3절](#컴파일러-경고))
-- EditorConfig [Specification](https://spec.editorconfig.org/) ([14.1절](#clang-format), [14.4절](#에디터-설정))
-- [Linux kernel coding style](https://www.kernel.org/doc/html/latest/process/coding-style.html) ([1.1절](#적용-대상), [2장](#대원칙))
-- Linux kernel coding style의 [Placing Braces and Spaces](https://www.kernel.org/doc/html/latest/process/coding-style.html#placing-braces-and-spaces) ([5.6절](#함수-중괄호), [5.7절](#제어문과-반복문-중괄호))
-- Linux kernel coding style의 [Spaces](https://www.kernel.org/doc/html/latest/process/coding-style.html#spaces) ([5.15절](#포인터-표기))
-- Linux kernel coding style의 [Naming](https://www.kernel.org/doc/html/latest/process/coding-style.html#naming) ([6.1절](#함수와-변수의-이름), [6.5절](#이름의-길이와-내용))
-- Linux kernel coding style의 [Typedefs](https://www.kernel.org/doc/html/latest/process/coding-style.html#typedefs) ([6.9절](#typedef))
-- Linux kernel coding style의 [The inline disease](https://www.kernel.org/doc/html/latest/process/coding-style.html#the-inline-disease) ([10.6절](#inline))
-- Linux kernel coding style의 [Conditional Compilation](https://www.kernel.org/doc/html/latest/process/coding-style.html#conditional-compilation) ([11.1절](#조건부-컴파일))
-- Linux kernel 문서 [Kernel-doc comments](https://www.kernel.org/doc/html/latest/doc-guide/kernel-doc.html) ([12.3절](#함수-주석과-문서-주석))
-- MISRA C:2025: MISRA [MISRA C](https://misra.org.uk/misra-c/) ([2장](#대원칙))
-- Doxygen 매뉴얼 [Documenting the code](https://www.doxygen.nl/manual/docblocks.html) ([12.3절](#함수-주석과-문서-주석))
-- GNU Readline 매뉴얼 [Custom Functions](https://tiswww.cwru.edu/php/chet/readline/readline.html#Custom-Functions) ([4.8절](#include-순서))
-- Git 문서 [gitattributes](https://git-scm.com/docs/gitattributes), [git-config](https://git-scm.com/docs/git-config) ([4.2절](#인코딩과-줄-끝))
-- GNU Coding Standards의 [Naming Variables, Functions, and Files](https://www.gnu.org/prep/standards/html_node/Names.html) ([6.1절](#함수와-변수의-이름), [6.2절](#매크로와-enumeration-constant의-이름))
-- Microsoft [Naming Files, Paths, and Namespaces](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file) ([4.1절](#파일-이름))
-- Microsoft [Using the Windows Headers](https://learn.microsoft.com/en-us/windows/win32/winprog/using-the-windows-headers) ([4.7절](#feature-test-macro))
-- Microsoft [Module 1. Your First Windows Program](https://learn.microsoft.com/en-us/windows/win32/learnwin32/your-first-windows-program) ([5.7절](#제어문과-반복문-중괄호))
-- Microsoft [Define consistent coding styles with EditorConfig](https://learn.microsoft.com/en-us/visualstudio/ide/create-portable-custom-editor-options) ([4.2절](#인코딩과-줄-끝), [14.1절](#clang-format), [14.4절](#에디터-설정))
-- Microsoft [Options, Text Editor, C/C++, Formatting](https://learn.microsoft.com/en-us/visualstudio/ide/reference/options-text-editor-c-cpp-formatting) ([14.1절](#clang-format))
-- Microsoft [Using Clang-Tidy in Visual Studio](https://learn.microsoft.com/en-us/cpp/code-quality/clang-tidy) ([14.2절](#clang-tidy))
-- Microsoft [/w, /W0, /W1, /W2, /W3, /W4, /w1, /w2, /w3, /w4, /Wall, /wd, /we, /wo, /Wv, /WX (Warning level)](https://learn.microsoft.com/en-us/cpp/build/reference/compiler-option-warning-level), [Compiler Warning (level 4) C4456](https://learn.microsoft.com/en-us/cpp/error-messages/compiler-warnings/compiler-warning-level-4-c4456), [C4457](https://learn.microsoft.com/en-us/cpp/error-messages/compiler-warnings/compiler-warning-level-4-c4457), [C4459](https://learn.microsoft.com/en-us/cpp/error-messages/compiler-warnings/compiler-warning-level-4-c4459), [/Za, /Ze (Disable Language Extensions)](https://learn.microsoft.com/en-us/cpp/build/reference/za-ze-disable-language-extensions) ([14.3절](#컴파일러-경고))
-- Microsoft [Compiler Warning (level 4) C4100](https://learn.microsoft.com/en-us/cpp/error-messages/compiler-warnings/compiler-warning-level-4-c4100) ([13.2절](#unused-진단))
-- Microsoft [Customize the build by folder](https://learn.microsoft.com/en-us/visualstudio/msbuild/customize-by-directory), [Customize C++ builds for MSBuild](https://learn.microsoft.com/en-us/visualstudio/msbuild/customize-cpp-builds) ([14.3절](#컴파일러-경고))
-- Clang 매뉴얼 [clang-cl](https://clang.llvm.org/docs/UsersManual.html#clang-cl) ([14.3절](#컴파일러-경고))
+[^1]: The Linux Kernel documentation, "[Linux kernel coding style](https://www.kernel.org/doc/html/latest/process/coding-style.html)."
+[^2]: MISRA, "[MISRA C](https://misra.org.uk/misra-c/)."
+[^3]: ISO/IEC JTC1/SC22/WG14, "[ISO/IEC 9899:2024 (C23), Draft N3220](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf)," 2024.
+[^4]: IEEE and The Open Group, "[The Open Group Base Specifications Issue 8 (POSIX.1-2024)](https://pubs.opengroup.org/onlinepubs/9799919799/)," IEEE Std 1003.1-2024, 2024.
+[^5]: Free Software Foundation, "[Using the GNU Compiler Collection (GCC)](https://gcc.gnu.org/onlinedocs/gcc/)."
+[^6]: LLVM Project, "[Clang Compiler User's Manual](https://clang.llvm.org/docs/UsersManual.html)."
+[^7]: Microsoft, "[/std (Specify Language Standard Version)](https://learn.microsoft.com/en-us/cpp/build/reference/std-specify-language-standard-version)," Microsoft Learn.
+[^8]: Microsoft, "[/Zc:preprocessor (Enable preprocessor conformance mode)](https://learn.microsoft.com/en-us/cpp/build/reference/zc-preprocessor)," Microsoft Learn.
+[^9]: Kitware, "[Modules/Compiler/MSVC-C.cmake](https://gitlab.kitware.com/cmake/cmake/-/blob/master/Modules/Compiler/MSVC-C.cmake)," CMake.
+[^10]: Microsoft, "[Slim Reader/Writer (SRW) Locks](https://learn.microsoft.com/en-us/windows/win32/sync/slim-reader-writer--srw--locks)," Microsoft Learn.
+[^11]: Microsoft, "[InterlockedIncrement function](https://learn.microsoft.com/en-us/windows/win32/api/winnt/nf-winnt-interlockedincrement)," Microsoft Learn.
+[^12]: ISO/IEC JTC1/SC22/WG14, "[ISO/IEC 9899:2011 (C11), Draft N1570](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf)," 2011.
+[^13]: Microsoft, "[Naming Files, Paths, and Namespaces](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file)," Microsoft Learn.
+[^14]: Git, "[gitattributes(5)](https://git-scm.com/docs/gitattributes)," Git Reference Manual.
+[^15]: Microsoft, "[Define consistent coding styles with EditorConfig](https://learn.microsoft.com/en-us/visualstudio/ide/create-portable-custom-editor-options)," Microsoft Learn.
+[^16]: Git, "[git-config(1)](https://git-scm.com/docs/git-config)," Git Reference Manual.
+[^17]: ISO/IEC JTC1/SC22/WG14, "[ISO/IEC 9899:1999 (C99), Draft N1256](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf)," 2007.
+[^18]: Free Software Foundation, "[The GNU C Library](https://sourceware.org/glibc/manual/latest/html_node/)."
+[^19]: Linux man-pages, "[feature_test_macros(7)](https://man7.org/linux/man-pages/man7/feature_test_macros.7.html)."
+[^20]: Microsoft, "[Using the Windows Headers](https://learn.microsoft.com/en-us/windows/win32/winprog/using-the-windows-headers)," Microsoft Learn.
+[^21]: Free Software Foundation, "[GNU Readline Library: Custom Functions](https://tiswww.cwru.edu/php/chet/readline/readline.html#Custom-Functions)."
+[^22]: GNU C Library, "[sysdeps/gnu/net/if.h](https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/gnu/net/if.h;hb=HEAD)."
+[^23]: Microsoft, "[Module 1. Your First Windows Program](https://learn.microsoft.com/en-us/windows/win32/learnwin32/your-first-windows-program)," Microsoft Learn.
+[^24]: Free Software Foundation, "[GNU Coding Standards: Naming Variables, Functions, and Files](https://www.gnu.org/prep/standards/html_node/Names.html)."
+[^25]: Doxygen, "[Documenting the code](https://www.doxygen.nl/manual/docblocks.html)," Doxygen Manual.
+[^26]: The Linux Kernel documentation, "[Kernel-doc comments](https://www.kernel.org/doc/html/latest/doc-guide/kernel-doc.html)."
+[^27]: GCC Bugzilla, "[Bug 66425 — (void) cast does not suppress -Wunused-result](https://gcc.gnu.org/bugzilla/show_bug.cgi?id=66425)."
+[^28]: Microsoft, "[Compiler Warning (level 4) C4100](https://learn.microsoft.com/en-us/cpp/error-messages/compiler-warnings/compiler-warning-level-4-c4100)," Microsoft Learn.
+[^29]: Microsoft, "[Options, Text Editor, C/C++, Formatting](https://learn.microsoft.com/en-us/visualstudio/ide/reference/options-text-editor-c-cpp-formatting)," Microsoft Learn.
+[^30]: LLVM Project, "[Clang-Format Style Options](https://clang.llvm.org/docs/ClangFormatStyleOptions.html)."
+[^31]: EditorConfig, "[EditorConfig Specification](https://spec.editorconfig.org/)."
+[^32]: LLVM Project, "[ClangFormat](https://clang.llvm.org/docs/ClangFormat.html)."
+[^33]: LLVM Project, "[Clang-Tidy](https://clang.llvm.org/extra/clang-tidy/)."
+[^34]: Microsoft, "[Using Clang-Tidy in Visual Studio](https://learn.microsoft.com/en-us/cpp/code-quality/clang-tidy)," Microsoft Learn.
+[^35]: Microsoft, "[/w, /W0, /W1, /W2, /W3, /W4, /w1, /w2, /w3, /w4, /Wall, /wd, /we, /wo, /Wv, /WX (Warning level)](https://learn.microsoft.com/en-us/cpp/build/reference/compiler-option-warning-level)," Microsoft Learn.
+[^36]: Microsoft, "[Compiler Warning (level 4) C4456](https://learn.microsoft.com/en-us/cpp/error-messages/compiler-warnings/compiler-warning-level-4-c4456)," Microsoft Learn.
+[^37]: Microsoft, "[Compiler Warning (level 4) C4457](https://learn.microsoft.com/en-us/cpp/error-messages/compiler-warnings/compiler-warning-level-4-c4457)," Microsoft Learn.
+[^38]: Microsoft, "[Compiler Warning (level 4) C4459](https://learn.microsoft.com/en-us/cpp/error-messages/compiler-warnings/compiler-warning-level-4-c4459)," Microsoft Learn.
+[^39]: Microsoft, "[/Za, /Ze (Disable Language Extensions)](https://learn.microsoft.com/en-us/cpp/build/reference/za-ze-disable-language-extensions)," Microsoft Learn.
+[^40]: Microsoft, "[Customize the build by folder](https://learn.microsoft.com/en-us/visualstudio/msbuild/customize-by-directory)," Microsoft Learn.
+[^41]: Microsoft, "[Customize C++ builds for MSBuild](https://learn.microsoft.com/en-us/visualstudio/msbuild/customize-cpp-builds)," Microsoft Learn.
+[^42]: LLVM Project, "[Diagnostic flags in Clang](https://clang.llvm.org/docs/DiagnosticsReference.html)."
+[^43]: Cppcheck, "[Cppcheck Manual](https://cppcheck.sourceforge.io/manual.pdf)."
