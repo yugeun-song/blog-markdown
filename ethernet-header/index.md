@@ -4,10 +4,10 @@
 
 ## Ethernet Frame
 
-Ethernet 프레임과 Ethernet 헤더는 구별해야 한다. 프레임은 MAC 계층이 주고받는 데이터 단위이고, 헤더는 그 프레임의 맨 앞 14바이트이다. 즉, 프레임이 큰 틀이고 헤더는 그 안의 일부이다. 'Ethernet 헤더'와 'Ethernet 프레임 헤더'는 같은 것을 의미한다. 리눅스 커널의 `struct ethhdr`([`include/uapi/linux/if_ether.h:164`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/uapi/linux/if_ether.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n164)) 주석도 이 헤더를 'Ethernet frame header'라고 부른다[^2]. 프레임의 전체 구조는 다이어그램 1과 같다.
+Ethernet 프레임과 Ethernet 헤더는 구별해야 한다. 프레임은 MAC 계층이 주고받는 데이터 단위이고, 헤더는 그 프레임의 앞부분이다. VLAN 태그가 없는 프레임에서는 맨 앞 14바이트가 헤더에 해당하며, IEEE 802.1Q VLAN 태그가 붙은 프레임의 구조는 뒤의 'VLAN 태그와 EtherType' 절에서 다룬다. 'Ethernet 헤더'와 'Ethernet 프레임 헤더'는 같은 것을 의미한다. 리눅스 커널의 `struct ethhdr`([`include/uapi/linux/if_ether.h:164`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/uapi/linux/if_ether.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n164)) 주석도 이 헤더를 'Ethernet frame header'라고 부른다[^2]. VLAN 태그가 없는 프레임의 구조는 다이어그램 1과 같다.
 
 ```canvas
-{"label": "An Ethernet frame on the wire: a 7-octet preamble and a 1-octet SFD come before the MAC frame of 64 to 1518 octets, whose first 14 octets (destination, source and Length/Type) are the Ethernet header, followed by 46 to 1500 octets of data and a 4-octet FCS",
+{"label": "An untagged Ethernet frame on the wire: a 7-octet preamble and a 1-octet SFD come before the MAC frame of 64 to 1518 octets, whose first 14 octets (destination, source and Length/Type) are the Ethernet header, followed by 46 to 1500 octets of data and a 4-octet FCS",
  "items": [
   {"row": "wire", "x": 0, "y": 60, "h": 56, "cells": [
    {"w": 104, "label": ["Preamble", "7"], "fill": "gap"},
@@ -58,11 +58,11 @@ preamble의 비트열은 `10101010`이 7번 연속으로 이어진 것이고, SF
 
 이 8바이트 값들은 MAC 프레임에 해당되지 않는다. 다이어그램 1에서 보았다시피, 바이트 위치를 0부터 세면 0~7번은 preamble과 SFD이고, MAC 프레임은 8번부터 시작한다. IEEE 802.3의 MAC 의사코드 명세에서는 MAC 계층이 데이터를 보낼 때 프레임 앞에 이 8바이트를 먼저 내보내고, 받을 때는 이 8바이트를 떼어 낸 뒤 프레임을 읽는다[^4].
 
-MAC 프레임의 구조는 Destination MAC address 필드부터 FCS(Frame Check Sequence)까지이다[^4]. 태그가 없는 프레임의 길이는 최소 64바이트, 최대 1518바이트이다[^6][^7]. 여기서 태그는 IEEE 802.1Q의 VLAN 태그를 말하며, 태그가 붙은 프레임의 구조와 길이는 뒤의 'VLAN 태그와 EtherType' 절에서 다룬다[^6][^7]. Length/Type 다음의 데이터 필드는 최소 46바이트이고, 데이터가 이보다 짧으면 패딩을 덧붙여 최소 데이터 길이를 맞춘다[^8][^4]. 최대 길이 1518바이트에서 헤더 14바이트와 FCS 4바이트를 빼면, 데이터 필드의 최대 길이는 1500바이트이다. 리눅스 커널과 glibc가 이 길이들을 정의하는 상수는 이 절의 끝에서 다룬다.
+MAC 프레임의 구조는 Destination MAC address 필드부터 FCS(Frame Check Sequence)까지이다[^4]. VLAN 태그가 없는 프레임의 길이는 최소 64바이트, 최대 1518바이트이며, VLAN 태그가 붙은 프레임의 길이는 뒤의 'VLAN 태그와 EtherType' 절에서 다룬다[^6][^7]. Length/Type 다음의 데이터 필드는 최소 46바이트이고, 데이터가 이보다 짧으면 패딩을 덧붙여 최소 데이터 길이를 맞춘다[^8][^4]. 최대 길이 1518바이트에서 헤더 14바이트와 FCS 4바이트를 빼면, 데이터 필드의 최대 길이는 1500바이트이다. 리눅스 커널과 glibc가 이 길이들을 정의하는 상수는 이 절의 끝에서 다룬다.
 
 #### FCS의 범위와 CRC 검사
 
-마지막 FCS는 Destination MAC address부터 패딩까지를 덮는 32비트 CRC 값이다[^4]. 보내는 쪽 MAC은 이 범위의 CRC를 계산해 FCS 필드에 넣고, 받는 쪽 MAC은 받은 프레임의 CRC를 다시 계산해 FCS와 다르면 그 프레임을 오류(`frameCheckError`)로 처리한다[^4]. 즉, FCS는 받는 쪽이 프레임을 검사하는 데 쓰는 값으로 프레임 맨 끝에 붙으며, 맨 앞 14바이트인 Ethernet 헤더에는 속하지 않는다.
+마지막 FCS는 Destination MAC address부터 패딩까지를 덮는 32비트 CRC 값이다[^4]. 보내는 쪽 MAC은 이 범위의 CRC를 계산해 FCS 필드에 넣고, 받는 쪽 MAC은 받은 프레임의 CRC를 다시 계산해 FCS와 다르면 그 프레임을 오류(`frameCheckError`)로 처리한다[^4]. VLAN 태그가 붙은 프레임에서는 VLAN 태그도 이 범위에 들어간다.
 
 FCS의 CRC는 흔히 IEEE CRC-32라고 부르는 32비트 CRC이다. CRC-32라는 이름이 붙은 CRC에도 생성 다항식이 다른 변형이 있어서, 리눅스 커널은 Ethernet에서 널리 쓰이는 IEEE CRC-32를 `crc32_le()`로, 다항식이 다른 CRC-32C(Castagnoli CRC)를 `crc32c()`로 따로 계산한다([`include/linux/crc32.h:15`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/linux/crc32.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n15), [`include/linux/crc32.h:68`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/linux/crc32.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n68))[^2]. 두 CRC의 생성 다항식은 인용 1과 같다.
 
@@ -168,7 +168,7 @@ struct ethhdr {
 } __attribute__((packed));
 ```
 
-glibc의 `<net/ethernet.h>`는 이 UAPI 헤더를 include하고, 커널 상수에 FCS 길이 `ETHER_CRC_LEN`(4바이트)을 더해 태그가 없는 프레임의 최소 길이 `ETHER_MIN_LEN`(64바이트)과 최대 길이 `ETHER_MAX_LEN`(1518바이트)을 정의한다[^10]. glibc 2.44의 정의는 인용 4와 같다.
+glibc의 `<net/ethernet.h>`는 이 UAPI 헤더를 include하고, 커널 상수에 FCS 길이 `ETHER_CRC_LEN`(4바이트)을 더해 VLAN 태그가 없는 프레임의 최소 길이 `ETHER_MIN_LEN`(64바이트)과 최대 길이 `ETHER_MAX_LEN`(1518바이트)을 정의한다[^10]. glibc 2.44의 정의는 인용 4와 같다.
 
 <!-- source-ref project="glibc" repo="https://sourceware.org/git/?p=glibc.git" path="sysdeps/unix/sysv/linux/net/ethernet.h" version="2.44" commit="c3a3a9808ad3ab4a3336836833f83288b672ccbf" start="61" -->
 ```c
@@ -182,10 +182,10 @@ glibc의 `<net/ethernet.h>`는 이 UAPI 헤더를 include하고, 커널 상수�
 
 ### 헤더 구조와 바이트 순서
 
-Ethernet 헤더는 14바이트로 이루어진 단순한 구조이다. 인용 3의 `struct ethhdr`에서 보았다시피, 순서대로 Destination MAC address 6바이트, Source MAC address 6바이트, EtherType 2바이트의 세 필드로 나뉜다. 레이아웃은 다이어그램 3과 같다.
+VLAN 태그가 없는 Ethernet 헤더는 Destination MAC address 6바이트, Source MAC address 6바이트, Length/Type 2바이트로 이루어진다. 인용 3의 `struct ethhdr`는 세 필드를 이 순서로 정의하며, `h_proto`가 Length/Type에 해당한다. 세 필드의 배치는 다이어그램 3과 같다.
 
 ```canvas
-{"label": "struct ethhdr, the 14-byte Ethernet header: h_dest holds bits 0 to 47, h_source bits 48 to 95, and h_proto, a big-endian 16-bit EtherType, bits 96 to 111",
+{"label": "struct ethhdr, the 14-byte base Ethernet header: h_dest holds bits 0 to 47, h_source bits 48 to 95, and h_proto, a big-endian 16-bit Length/Type field, bits 96 to 111",
  "items": [
   {"row": "hdr", "x": 0, "y": 60, "h": 56, "cells": [
    {"w": 240, "label": ["h_dest", "unsigned char[6]"], "fill": "area"},
@@ -204,7 +204,7 @@ Ethernet 헤더는 14바이트로 이루어진 단순한 구조이다. 인용 3�
 
 유저 모드 프로그램도 `<linux/if_ether.h>`를 include해 인용 3에서 본 `struct ethhdr`와 헤더 길이 상수 `ETH_HLEN`을 쓴다. `struct ethhdr`는 `__attribute__((packed))`로 정의되어 필드 사이에 패딩이 없고, 크기가 `ETH_HLEN`과 같은 14바이트이다.
 
-받은 프레임의 바이트는 물리 장비에서 보내고 받은 순서 그대로 버퍼에 담기며, packet 소켓도 이 데이터를 바꾸지 않고 유저 모드 프로그램에 넘긴다([`man/man7/packet.7:57`](https://git.kernel.org/pub/scm/docs/man-pages/man-pages.git/tree/man/man7/packet.7?id=1bffe43b9ff4a4d8f73d33f6bd24743f4c1254d6#n57))[^11]. man 페이지 원문의 해당 부분은 인용 5와 같다.
+packet 소켓의 `SOCK_RAW`는 장치 드라이버가 넘긴 패킷 데이터를 그대로 유저 모드 프로그램에 전달한다([`man/man7/packet.7:57`](https://git.kernel.org/pub/scm/docs/man-pages/man-pages.git/tree/man/man7/packet.7?id=1bffe43b9ff4a4d8f73d33f6bd24743f4c1254d6#n57))[^11]. man 페이지 원문의 해당 부분은 인용 5와 같다.
 
 <!-- source-ref project="man-pages" repo="https://git.kernel.org/pub/scm/docs/man-pages/man-pages.git" path="man/man7/packet.7" version="6.20" commit="1bffe43b9ff4a4d8f73d33f6bd24743f4c1254d6" start="57" -->
 ```text
@@ -506,7 +506,7 @@ static rx_handler_result_t br_handle_frame(struct sk_buff **pskb)
 
 ### EtherType
 
-EtherType은 2바이트로, 헤더 뒤의 데이터에 담긴 상위 프로토콜을 식별한다([RFC 9542 3절](https://www.rfc-editor.org/rfc/rfc9542.html#section-3))[^5]. Ethernet은 L2 프로토콜이므로, 그 프로토콜은 IPv4·IPv6 같은 L3 프로토콜일 수도 있고 LLDP처럼 같은 L2에서 동작하는 프로토콜일 수도 있다.
+VLAN 태그가 없는 프레임에서 EtherType은 2바이트로, 헤더 뒤의 데이터에 담긴 상위 프로토콜을 식별한다([RFC 9542 3절](https://www.rfc-editor.org/rfc/rfc9542.html#section-3))[^5]. Ethernet은 L2 프로토콜이므로, 그 프로토콜은 IPv4·IPv6 같은 L3 프로토콜일 수도 있고 LLDP처럼 같은 L2에서 동작하는 프로토콜일 수도 있다.
 
 #### Length와 EtherType의 구분
 
@@ -583,12 +583,39 @@ IEEE 802.3은 이 필드를 Length/Type 필드라고 부르고[^16], MAC 의사�
 
 #### VLAN 태그와 EtherType
 
-`0x8100`과 `0x88A8`은 EtherType 자리에 VLAN 태그가 들어왔다는 표시이다[^17]. 태그는 4바이트이며, 앞 2바이트는 태그의 종류를 나타내는 이 EtherType 값이고, 뒤 2바이트 TCI는 우선순위 PCP 3비트, DEI 1비트, VLAN 번호 VID 12비트로 나뉜다([`include/linux/if_vlan.h:73`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/linux/if_vlan.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n73), `VLAN_PRIO_MASK`, `VLAN_CFI_MASK`, `VLAN_VID_MASK`)[^2].
+802.1Q는 Source MAC address와 기존 Length/Type 필드 사이에 4바이트 VLAN 태그를 넣는다([RFC 9542 3절](https://www.rfc-editor.org/rfc/rfc9542.html#section-3), [`include/linux/if_vlan.h:19`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/linux/if_vlan.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n19), `VLAN_HLEN`, `VLAN_ETH_HLEN`)[^5][^2]. 다이어그램 4는 같은 IPv4 데이터를 담은 프레임을 VLAN 태그 유무에 따라 비교한다. 바이트 오프셋은 Destination MAC address의 첫 바이트를 0으로 센 값이다. 두 MAC 주소는 두 형식 모두 오프셋 0~11에 있다. VLAN 태그가 오프셋 12~15에 들어가면 기존 EtherType의 시작점은 12에서 16으로, IPv4 데이터의 시작점은 14에서 18로 이동한다.
 
-데이터의 프로토콜을 나타내는 EtherType은 태그 다음에 오므로, 태그가 하나 붙은 프레임의 헤더는 18바이트이다([RFC 9542 3절](https://www.rfc-editor.org/rfc/rfc9542.html#section-3); [`include/linux/if_vlan.h:19`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/linux/if_vlan.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n19), `VLAN_ETH_HLEN`)[^5][^2]. 태그가 붙은 프레임의 최대 길이도 태그 4바이트만큼 늘어난 1522바이트이다[^7]. 태그의 비트 구성은 다이어그램 4와 같다.
+```canvas
+{"label": "Untagged Ethernet and Ethernet with one 802.1Q C-tag, with byte offsets from the destination MAC. Both keep their MAC addresses in bytes 0-11. In the untagged frame IPv4 EtherType 0x0800 is at bytes 12-13 and IPv4 starts at 14. In the tagged frame TPID 0x8100 fills bytes 12-13, TCI 0xA064 fills bytes 14-15, the same EtherType is at bytes 16-17, and IPv4 starts at 18.",
+ "items": [
+  {"text": "Untagged (14-byte header, byte offsets)", "x": 0, "y": 0},
+  {"row": "untagged", "x": 0, "y": 17, "h": 70, "cells": [
+   {"w": 96, "label": ["Dst MAC", "0-5 B"]},
+   {"w": 96, "label": ["Src MAC", "6-11 B"]},
+   {"w": 112, "label": ["EtherType", "0x0800", "12-13 B"], "fill": "blue"},
+   {"w": 96, "label": ["IPv4", "14+ B"], "fill": "gap"}
+  ]},
+  {"text": "802.1Q C-tag (18-byte header, byte offsets)", "x": 0, "y": 108},
+  {"row": "tagged", "x": 0, "y": 125, "h": 70, "cells": [
+   {"w": 96, "label": ["Dst MAC", "0-5 B"]},
+   {"w": 96, "label": ["Src MAC", "6-11 B"]},
+   {"w": 112, "label": ["TPID", "0x8100", "12-13 B"], "fill": "purple"},
+   {"w": 112, "label": ["TCI", "0xA064", "14-15 B"], "fill": "purple"},
+   {"w": 112, "label": ["EtherType", "0x0800", "16-17 B"], "fill": "blue"},
+   {"w": 96, "label": ["IPv4", "18+ B"], "fill": "gap"}
+  ]},
+  {"line": ["tagged|2.bottom", [192, 215]]},
+  {"line": ["tagged|4.bottom", [416, 215]]},
+  {"dimension": [[192, 208], [416, 208]], "label": "VLAN tag (4 bytes)", "side": "below"}
+ ]}
+```
+
+VLAN 태그 앞 2바이트는 TPID(Tag Protocol Identifier)이다. 오프셋 12의 값이 `0x8100`이면 C-TAG, `0x88A8`이면 S-TAG를 뜻한다[^18]. VLAN 태그가 하나일 때는 TPID 다음의 TCI 2바이트를 읽고, 오프셋 16에서 원래의 Length/Type을 읽는다. 다이어그램 4의 두 프레임에서 `0x0800`은 모두 IPv4를 가리킨다[^18]. 따라서 헤더 길이는 14바이트에서 18바이트로, FCS를 포함한 MAC 프레임의 표준 최대 길이는 1518바이트에서 1522바이트로 늘어난다[^7].
+
+TCI(Tag Control Information)는 우선순위를 나타내는 PCP(Priority Code Point) 3비트, DEI(Drop Eligible Indicator) 1비트, VLAN 번호를 나타내는 VID(VLAN Identifier) 12비트로 나뉜다([`include/linux/if_vlan.h:73`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/linux/if_vlan.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n73), `VLAN_PRIO_MASK`, `VLAN_CFI_MASK`, `VLAN_VID_MASK`)[^2]. 예시의 TCI `0xA064`에서는 PCP가 5, DEI가 0, VID가 100이다. VLAN 태그의 **비트** 배치는 다이어그램 5와 같다.
 
 ```memory-table
-{"label": "A 4-byte 802.1Q tag in two 16-bit rows: an EtherType value (0x8100 or 0x88A8) that names the tag, then the TCI with a 3-bit PCP, a 1-bit DEI and a 12-bit VID", "unit": "bit", "cols": 16, "order": "desc", "fields": [["EtherType", 16], ["VID", 12], ["DEI", 1], ["PCP", 3]]}
+{"label": "The 4-byte 802.1Q tag shown as two 16-bit words. The first word is the TPID (16 bits). The second word is the TCI, with PCP (3 bits) in bits 15-13, DEI (1 bit) in bit 12 and VID (12 bits) in bits 11-0.", "unit": "bit", "cols": 16, "order": "desc", "fields": [["TPID (16 bits)", 16], ["VID (12 bits)", 12, "purple"], ["DEI", 1, "purple"], ["PCP (3 bits)", 3, "purple"]]}
 ```
 
 TCI 마스크와 `VLAN_ETH_HLEN`의 정의는 인용 21과 같다.
@@ -612,7 +639,7 @@ TCI 마스크와 `VLAN_ETH_HLEN`의 정의는 인용 21과 같다.
 
 ### IEEE 주소 블록 할당
 
-IEEE RA(Registration Authority)는 MA-L(MAC Address Block Large)에서 조직에 앞 24비트인 OUI를 할당한다. OUI(Organizationally Unique Identifier)는 블록을 할당받은 조직을 식별한다. 조직은 뒤 24비트인 extension을 정해 주소를 최대 $2^{24}$개 만들 수 있다[^12]. MA-L 주소의 비트 배치와 첫 바이트의 U/L 및 I/G 위치는 다이어그램 5와 같다.
+IEEE RA(Registration Authority)는 MA-L(MAC Address Block Large)에서 조직에 앞 24비트인 OUI를 할당한다. OUI(Organizationally Unique Identifier)는 블록을 할당받은 조직을 식별한다. 조직은 뒤 24비트인 extension을 정해 주소를 최대 $2^{24}$개 만들 수 있다[^12]. MA-L 주소의 비트 배치와 첫 바이트의 U/L 및 I/G 위치는 다이어그램 6과 같다.
 
 ```canvas
 {"label": "A 48-bit MAC address from an MA-L assignment: the first three bytes are the OUI and the last three are the extension. Counting from the most significant bit of the first byte, the 7th bit is U/L and the 8th bit is I/G.",
@@ -662,7 +689,7 @@ OUI를 받은 조직은 첫 바이트의 I/G 비트를 1로 바꿔 자기 블록
 | `24:A4:3C` | Ubiquiti Inc |
 | `50:C7:BF` | TP-LINK TECHNOLOGIES CO.,LTD. |
 
-MA-M(MAC Address Block Medium)에서 IEEE RA는 자신이 보유한 24비트 OUI로 시작하는 28비트 접두부를 조직에 할당한다. 조직이 정하는 extension은 뒤 20비트이며, 주소를 최대 $2^{20}$개 만들 수 있다([IEEE RA 지침 7쪽](https://standards.ieee.org/wp-content/uploads/import/documents/tutorials/eui.pdf#page=7), [8쪽](https://standards.ieee.org/wp-content/uploads/import/documents/tutorials/eui.pdf#page=8))[^12]. MA-M 주소의 비트 배치는 다이어그램 6과 같다.
+MA-M(MAC Address Block Medium)에서 IEEE RA는 자신이 보유한 24비트 OUI로 시작하는 28비트 접두부를 조직에 할당한다. 조직이 정하는 extension은 뒤 20비트이며, 주소를 최대 $2^{20}$개 만들 수 있다([IEEE RA 지침 7쪽](https://standards.ieee.org/wp-content/uploads/import/documents/tutorials/eui.pdf#page=7), [8쪽](https://standards.ieee.org/wp-content/uploads/import/documents/tutorials/eui.pdf#page=8))[^12]. MA-M 주소의 비트 배치는 다이어그램 7과 같다.
 
 ```canvas
 {"label": "MA-M: the struck-through label marks the IEEE RA's 24-bit OUI as insufficient for lookup. The registry lookup uses the full 28-bit prefix. The organization sets the remaining 20 bits.",
@@ -679,7 +706,7 @@ MA-M(MAC Address Block Medium)에서 IEEE RA는 자신이 보유한 24비트 OUI
  ]}
 ```
 
-MA-S(MAC Address Block Small)에서 IEEE RA는 자신이 보유한 24비트 OUI로 시작하는 36비트 접두부(OUI-36)를 조직에 할당한다. 조직이 정하는 extension은 뒤 12비트이며, 주소를 최대 $2^{12}$개 만들 수 있다([IEEE RA 지침 7쪽](https://standards.ieee.org/wp-content/uploads/import/documents/tutorials/eui.pdf#page=7))[^12]. MA-S 주소의 비트 배치는 다이어그램 7과 같다.
+MA-S(MAC Address Block Small)에서 IEEE RA는 자신이 보유한 24비트 OUI로 시작하는 36비트 접두부(OUI-36)를 조직에 할당한다. 조직이 정하는 extension은 뒤 12비트이며, 주소를 최대 $2^{12}$개 만들 수 있다([IEEE RA 지침 7쪽](https://standards.ieee.org/wp-content/uploads/import/documents/tutorials/eui.pdf#page=7))[^12]. MA-S 주소의 비트 배치는 다이어그램 8과 같다.
 
 ```canvas
 {"label": "MA-S: the struck-through label marks the IEEE RA's 24-bit OUI as insufficient for lookup. The registry lookup uses the full 36-bit prefix (OUI-36). The organization sets the remaining 12 bits.",
@@ -798,11 +825,11 @@ static inline void eth_hw_addr_random(struct net_device *dev)
 
 ## 패킷 캡처로 보는 헤더와 캡슐화
 
-앞에서 다룬 필드를 실제로 주고받은 프레임에서 확인한다. 캡처와 해석에는 tcpdump와 TShark를 쓴다. TShark는 Wireshark의 명령행 패킷 분석기로, 네트워크에서 패킷을 캡처하거나 저장된 캡처 파일을 읽어 해석한 결과를 출력한다([TShark 매뉴얼 DESCRIPTION](https://www.wireshark.org/docs/man-pages/tshark.html#_description))[^21]. tcpdump로 저장한 파일은 TShark와 Wireshark 화면에서 그대로 열 수 있다.
+앞에서 다룬 필드를 실제로 주고받은 프레임에서 확인한다. Ethernet과 L2 계층 분석에는 tcpdump, TShark(Wireshark), arping 세 도구를 쓴다. TShark는 Wireshark의 명령행 패킷 분석기로, 네트워크에서 패킷을 캡처하거나 저장된 캡처 파일을 읽어 해석한 결과를 출력한다([TShark 매뉴얼 DESCRIPTION](https://www.wireshark.org/docs/man-pages/tshark.html#_description))[^21]. tcpdump로 저장한 파일은 TShark와 Wireshark 화면에서 그대로 열 수 있다.
 
 ### 실습 환경
 
-이 실습의 요지는 Ethernet 프레임을 주고받는 두 장치를 가상으로 만드는 것이다. 캡처에 실제 장비의 주소가 들어가지 않도록, 이 글을 쓴 리눅스 호스트에서 docker 컨테이너 두 개를 띄우고 외부로 나가는 경로가 없는 브리지 네트워크에 연결했다. `--internal`로 만든 네트워크는 외부 접근이 막힌다([docker network create](https://docs.docker.com/reference/cli/docker/network/create/))[^22]. IP 주소는 문서용으로 예약된 TEST-NET-1 대역 `192.0.2.0/24`에서 골랐다([RFC 5737 3절](https://www.rfc-editor.org/rfc/rfc5737.html#section-3))[^23]. 호스트 안의 구성은 다이어그램 8과 같다. 컨테이너 C는 뒤의 TCP와 HTTP 예시에서 HTTP 서버로만 쓴다.
+이 실습의 요지는 Ethernet 프레임을 주고받는 두 장치를 가상으로 만드는 것이다. 캡처에 실제 장비의 주소가 들어가지 않도록, 이 글을 쓴 리눅스 호스트에서 docker 컨테이너 두 개를 띄우고 외부로 나가는 경로가 없는 브리지 네트워크에 연결했다. `--internal`로 만든 네트워크는 외부 접근이 막힌다([docker network create](https://docs.docker.com/reference/cli/docker/network/create/))[^22]. IP 주소는 문서용으로 예약된 TEST-NET-1 대역 `192.0.2.0/24`에서 골랐다([RFC 5737 3절](https://www.rfc-editor.org/rfc/rfc5737.html#section-3))[^23]. 호스트 안의 구성은 다이어그램 9와 같다. 컨테이너 C는 뒤의 TCP와 HTTP 예시에서 HTTP 서버로만 쓴다.
 
 ```canvas
 {"label": "The capture setup on the Linux host with docker: containers A (eth0, 192.0.2.10, 3a:e8:d8:f0:71:d5), B (eth0, 192.0.2.20, 32:ce:10:ba:98:b3) and C (eth0, 192.0.2.30, 62:7d:31:ad:e1:41, the HTTP server) each connect through a veth pair to the docker bridge br-c36541697d32 (192.0.2.1/24) in the host network namespace. The network is internal, so no route leads from the bridge to the host NIC. tcpdump captures on eth0 of container A.",
@@ -822,7 +849,7 @@ static inline void eth_hw_addr_random(struct net_device *dev)
  ]}
 ```
 
-두 컨테이너는 각자의 network namespace를 쓰므로, 같은 Ethernet 브리지에 연결된 별개의 장치처럼 동작한다. 컨테이너 쪽 `eth0`는 veth 쌍의 한쪽 끝이고, 다른 끝은 docker가 호스트에 만든 브리지 `br-c36541697d32`에 붙어 있다. 이 구성은 다음 명령으로 만들었다. `$NET`, `$A`, `$B`, `$C`는 네트워크와 세 컨테이너의 이름이다. `$IMG`는 Ubuntu 26.04에 iproute2, iputils-ping, tcpdump, tshark를 설치한 이미지이고, `$IMG2`는 `$IMG`에 python3를 더하고 `/srv/index.html`에 `hello`를 써 둔 이미지이다. C는 이 이미지의 Python `http.server`로 HTTP 서버를 실행한다. 관리용 label 옵션은 생략했다.
+두 컨테이너는 각자의 network namespace를 쓰므로, 같은 Ethernet 브리지에 연결된 별개의 장치처럼 동작한다. 컨테이너 쪽 `eth0`는 veth 쌍의 한쪽 끝이고, 다른 끝은 docker가 호스트에 만든 브리지 `br-c36541697d32`에 붙어 있다. 이 구성은 다음 명령으로 만들었다. `$NET`, `$A`, `$B`, `$C`는 네트워크와 세 컨테이너의 이름이다. `$IMG`는 Ubuntu 26.04에 iproute2, iputils-ping, iputils-arping, tcpdump, tshark를 설치한 이미지이고, `$IMG2`는 `$IMG`에 python3를 더하고 `/srv/index.html`에 `hello`를 써 둔 이미지이다. C는 이 이미지의 Python `http.server`로 HTTP 서버를 실행한다. 관리용 label 옵션은 생략했다.
 
 ```bash
 docker network create --internal --subnet 192.0.2.0/24 "$NET"
@@ -947,6 +974,26 @@ Ethernet II, Src: 3a:e8:d8:f0:71:d5 (3a:e8:d8:f0:71:d5), Dst: Broadcast (ff:ff:f
 
 `LG bit`는 U/L 비트이고 `IG bit`는 I/G 비트이다. TShark는 목적지 주소와 출발지 주소의 두 비트를 똑같이 해석한다. 표 1에서 보았다시피, 목적지 브로드캐스트 주소는 두 비트가 모두 1인 로컬 그룹 주소이고, 출발지 주소는 U/L 비트만 1인 로컬 개별 주소이다.
 
+### arping으로 L2 확인하기와 세 도구 비교
+
+앞의 두 도구인 tcpdump와 TShark는 인터페이스를 지나가는 프레임을 수동으로 받아 읽는다. 따라서 트래픽이 발생하지 않으면 아무것도 잡지 못하며, 이웃 캐시에 `192.0.2.20`의 MAC 주소가 이미 들어 있으면 `ping`은 ARP를 다시 보내지 않고 곧바로 ICMP(`0x0800`) 프레임만 보낸다. 반면 `arping`은 상위 IP 계층의 ICMP를 거치지 않고 지정한 인터페이스로 ARP 요청 프레임(`0x0806`)을 직접 만들어 보내는 능동 도구이다. `-I`는 송신 인터페이스를, `-c`는 요청 횟수를 지정한다.
+
+```bash
+docker exec "$A" arping -I eth0 -c 2 192.0.2.20
+```
+
+같은 케이스에서 A가 B(`192.0.2.20`)에 `arping`을 보내면 첫 요청은 목적지 MAC 주소가 브로드캐스트(`ff:ff:ff:ff:ff:ff`)인 ARP 요청 프레임으로 나간다. B가 응답해 MAC 주소 `32:ce:10:ba:98:b3`을 알려 주면, 두 번째 요청부터는 목적지를 그 개별 MAC 주소로 바꿔 보낸다. 모든 요청을 브로드캐스트로 유지하려면 `-b`를 붙이고, 응답을 기다리지 않고 같은 링크의 이웃 ARP 캐시를 갱신하는 무요청(unsolicited) ARP를 보내려면 요청 형식에 `-U`, 응답 형식에 `-A`를 쓴다. 상대 방화벽이 ICMP를 차단하거나 이웃 캐시가 이미 채워져 있어도 `arping`으로 L2 도달성과 IP–MAC 매핑을 바로 확인할 수 있다.
+
+컨테이너 A가 B의 MAC 주소를 확인하는 같은 L2 ARP 케이스에서 세 도구가 다루는 범위와 출력의 차이는 표 6과 같다.
+
+| 도구 | 동작 방식 | 같은 케이스(A→B ARP)에서 보여 주는 내용 | 적합한 용도 |
+|---|---|---|---|
+| `tcpdump` | 수동 캡처 | `-e -nn -xx`로 요약 줄(`출발지 > 목적지`, `ethertype`, 길이)과 프레임 전체의 원시 16진수 바이트 | 서버에서 빠르게 L2 프레임을 확인하거나 `.pcap`으로 저장할 때 |
+| `TShark` (Wireshark) | 수동 캡처·해석 | `-V`로 Ethernet 헤더의 U/L·I/G 비트, EtherType, ARP 필드와 중첩 계층을 트리 구조로 풀어 표시 | 비트 플래그나 여러 계층이 겹친 프레임을 정밀하게 해부할 때 |
+| `arping` | 능동 프로브 | ARP 요청(`0x0806`)을 직접 전송해 응답한 상대의 MAC 주소와 왕복 시간을 출력 | ICMP 차단·캐시 상태와 무관하게 L2 도달성과 MAC 매핑을 시험할 때 |
+
+세 도구는 서로 대체하기보다 역할이 나뉜다. L2 링크에서 어느 MAC 주소가 응답하는지 먼저 시험할 때는 `arping`을 쓰고, 실제로 오간 바이트와 프레임 순서를 가볍게 기록할 때는 `tcpdump`를, 저장한 `.pcap`의 비트 필드와 상위 계층 캡슐화까지 풀어 볼 때는 `TShark`나 Wireshark를 쓴다.
+
 ### ICMP 프레임의 캡슐화
 
 프레임 3은 ping의 ICMP echo 요청이다. TShark는 이 프레임의 프로토콜 계층을 `eth:ethertype:ip:icmp:data`로 표시한다. Ethernet 프레임의 데이터에 IPv4 패킷이 있고, IPv4 패킷의 데이터에 ICMP 메시지가 있으며, ICMP 메시지의 데이터에 ping이 채운 8바이트가 있다는 뜻이다. tcpdump가 출력한 프레임 3은 다음과 같다.
@@ -959,7 +1006,7 @@ Ethernet II, Src: 3a:e8:d8:f0:71:d5 (3a:e8:d8:f0:71:d5), Dst: Broadcast (ff:ff:f
 	0x0030:  0607
 ```
 
-50바이트에서 각 계층이 앞 계층의 데이터 안에 들어가는 모양은 다이어그램 9와 같다.
+50바이트에서 각 계층이 앞 계층의 데이터 안에 들어가는 모양은 다이어그램 10과 같다.
 
 ```canvas
 {"label": "Frame 3, a 50-byte ICMP echo request, as nested layers: a 14-byte Ethernet header whose EtherType 0x0800 marks its 36-byte data as an IPv4 packet; a 20-byte IPv4 header whose Protocol 1 marks its 16-byte data as an ICMP message; an 8-byte ICMP header followed by 8 bytes of ping data",
@@ -976,7 +1023,7 @@ Ethernet II, Src: 3a:e8:d8:f0:71:d5 (3a:e8:d8:f0:71:d5), Dst: Broadcast (ff:ff:f
  ]}
 ```
 
-각 계층의 머리 부분에는 그 계층의 데이터에 무엇이 들었는지 알리는 값이 있다. 표 3에서 보았다시피 Ethernet 헤더의 EtherType `0x0800`은 데이터가 IPv4 패킷임을 알리고, IPv4 헤더의 Protocol `1`은 데이터가 ICMP 메시지임을 알린다([RFC 791 3.1절](https://www.rfc-editor.org/rfc/rfc791.html#section-3.1); [RFC 792 2쪽](https://www.rfc-editor.org/rfc/rfc792.html#page-2))[^30][^31]. ICMP 헤더의 Type `8`은 이 메시지가 echo 요청이라는 뜻이다([RFC 792 14쪽](https://www.rfc-editor.org/rfc/rfc792.html#page-14))[^31]. 프레임 3의 필드 값은 표 6과 같다.
+각 계층의 머리 부분에는 그 계층의 데이터에 무엇이 들었는지 알리는 값이 있다. 표 3에서 보았다시피 Ethernet 헤더의 EtherType `0x0800`은 데이터가 IPv4 패킷임을 알리고, IPv4 헤더의 Protocol `1`은 데이터가 ICMP 메시지임을 알린다([RFC 791 3.1절](https://www.rfc-editor.org/rfc/rfc791.html#section-3.1); [RFC 792 2쪽](https://www.rfc-editor.org/rfc/rfc792.html#page-2))[^30][^31]. ICMP 헤더의 Type `8`은 이 메시지가 echo 요청이라는 뜻이다([RFC 792 14쪽](https://www.rfc-editor.org/rfc/rfc792.html#page-14))[^31]. 프레임 3의 필드 값은 표 7과 같다.
 
 | 오프셋 | 계층 | 필드 | 값 | 의미 |
 |---|---|---|---|---|
@@ -1019,7 +1066,7 @@ $$
 
 ### TCP와 HTTP의 캡슐화
 
-ICMP 대신 TCP 위에서 HTTP 요청을 보내도 계층은 같은 방식으로 쌓인다. 다이어그램 8에서 본 컨테이너 C(`192.0.2.30`)의 HTTP 서버를 쓰며, A에서 bash의 `/dev/tcp`로 서버에 연결해 HTTP 요청을 보냈다. 요청은 미리 파일에 써 두고 `cat`으로 한 번에 보내, 요청 전체가 TCP 세그먼트 하나에 담기게 했다.
+ICMP 대신 TCP 위에서 HTTP 요청을 보내도 계층은 같은 방식으로 쌓인다. 다이어그램 9에서 본 컨테이너 C(`192.0.2.30`)의 HTTP 서버를 쓰며, A에서 bash의 `/dev/tcp`로 서버에 연결해 HTTP 요청을 보냈다. 요청은 미리 파일에 써 두고 `cat`으로 한 번에 보내, 요청 전체가 TCP 세그먼트 하나에 담기게 했다.
 
 ```bash
 docker exec "$A" bash -c 'printf "GET / HTTP/1.1\r\nHost: 192.0.2.30\r\nConnection: close\r\n\r\n" > /tmp/req.txt'
@@ -1048,7 +1095,7 @@ docker exec "$A" tshark -r /tmp/web.pcap -Y http.request -T fields -e frame.len 
 121	eth:ethertype:ip:tcp:http	0x0800	6	80	32	55
 ```
 
-이 프레임의 계층은 `eth:ethertype:ip:tcp:http`이다. EtherType `0x0800`은 데이터가 IPv4 패킷임을 알리고, IPv4 헤더의 Protocol `6`은 데이터가 TCP 세그먼트임을 알린다([IANA Protocol Numbers](https://www.iana.org/assignments/protocol-numbers/))[^32]. TCP 헤더의 길이는 Data Offset 필드가 32비트 단위로 나타내며([RFC 9293 3.1절](https://www.rfc-editor.org/rfc/rfc9293.html#section-3.1))[^33], 이 세그먼트는 기본 헤더 20바이트에 타임스탬프 옵션 12바이트가 붙어 32바이트이다. 나머지 55바이트가 `GET / HTTP/1.1`로 시작하는 HTTP 요청 전체이다. 각 계층의 길이를 더하면 14 + 20 + 32 + 55 = 121바이트로 프레임 길이와 같고, 계층이 쌓인 모양은 다이어그램 10과 같다.
+이 프레임의 계층은 `eth:ethertype:ip:tcp:http`이다. EtherType `0x0800`은 데이터가 IPv4 패킷임을 알리고, IPv4 헤더의 Protocol `6`은 데이터가 TCP 세그먼트임을 알린다([IANA Protocol Numbers](https://www.iana.org/assignments/protocol-numbers/))[^32]. TCP 헤더의 길이는 Data Offset 필드가 32비트 단위로 나타내며([RFC 9293 3.1절](https://www.rfc-editor.org/rfc/rfc9293.html#section-3.1))[^33], 이 세그먼트는 기본 헤더 20바이트에 타임스탬프 옵션 12바이트가 붙어 32바이트이다. 나머지 55바이트가 `GET / HTTP/1.1`로 시작하는 HTTP 요청 전체이다. 각 계층의 길이를 더하면 14 + 20 + 32 + 55 = 121바이트로 프레임 길이와 같고, 계층이 쌓인 모양은 다이어그램 11과 같다.
 
 ```canvas
 {"label": "Frame 4 of the HTTP capture, 121 bytes, as nested layers: a 14-byte Ethernet header whose EtherType 0x0800 marks its 107-byte data as an IPv4 packet; a 20-byte IPv4 header whose Protocol 6 marks its 87-byte data as a TCP segment; a 32-byte TCP header followed by the 55-byte HTTP request. The boxes are not drawn to scale.",
@@ -1362,7 +1409,7 @@ construct_skb:
 
 MAC이 내보낸 preamble은 `0x55` 7바이트이다. MAC과 PHY 사이의 논리 인터페이스인 CGMII(100 Gigabit Media Independent Interface)에서는 첫 `0x55` 자리를 시작 제어 문자 `/S/`가 차지한다. 나머지 `0x55` 6바이트와 SFD `0xD5`가 뒤따른다([IEEE 802.3 연구반 자료 7쪽](https://www.ieee802.org/3/EMS/public/26_01/ran_ems_01a_2601.pdf#page=7))[^36].
 
-PHY의 PCS(Physical Coding Sublayer)는 이 제어 문자와 바이트를 64b/66b 블록으로 부호화한다. RS-FEC(Reed–Solomon Forward Error Correction) 단계에서는 66비트 블록 4개를 257비트 블록 하나로 바꾸고, 수신 쪽에서 전송 오류를 고칠 수 있도록 패리티를 더한다([IEEE 802.3ca 작업반 자료 2쪽](https://www.ieee802.org/3/ca/public/meeting_archive/2018/01/kramer_3ca_1_0118.pdf#page=2))[^37]. 광 송신부는 부호화된 비트를 두 개씩 묶어 **광 세기 네 단계 중 한 단계**에 대응시킨다. 이 방식이 PAM4이며, 100GBASE-DR은 광 레인 하나로 초당 531억 2,500만 개의 기호(53.125 GBd)를 보낸다([IEEE 802.3 연구반 비교표 5쪽](https://www.ieee802.org/3/B10K/public/17_09/ghiasi_b10k_01_0917.pdf#page=5))[^38]. MAC의 preamble과 SFD가 광 신호로 바뀌는 과정은 다이어그램 11과 같다.
+PHY의 PCS(Physical Coding Sublayer)는 이 제어 문자와 바이트를 64b/66b 블록으로 부호화한다. RS-FEC(Reed–Solomon Forward Error Correction) 단계에서는 66비트 블록 4개를 257비트 블록 하나로 바꾸고, 수신 쪽에서 전송 오류를 고칠 수 있도록 패리티를 더한다([IEEE 802.3ca 작업반 자료 2쪽](https://www.ieee802.org/3/ca/public/meeting_archive/2018/01/kramer_3ca_1_0118.pdf#page=2))[^37]. 광 송신부는 부호화된 비트를 두 개씩 묶어 **광 세기 네 단계 중 한 단계**에 대응시킨다. 이 방식이 PAM4이며, 100GBASE-DR은 광 레인 하나로 초당 531억 2,500만 개의 기호(53.125 GBd)를 보낸다([IEEE 802.3 연구반 비교표 5쪽](https://www.ieee802.org/3/B10K/public/17_09/ghiasi_b10k_01_0917.pdf#page=5))[^38]. MAC의 preamble과 SFD가 광 신호로 바뀌는 과정은 다이어그램 12와 같다.
 
 ```canvas
 {"label": "100GBASE-DR transmit path. The MAC sends seven 0x55 preamble bytes followed by the SFD 0xD5. At the CGMII the start control character /S/ replaces the first 0x55. The PCS applies 64b/66b encoding. The RS-FEC stage transcodes the blocks to 256b/257b and adds parity. One optical lane carries PAM4 at 53.125 GBd.",
@@ -1398,7 +1445,7 @@ PHY의 PCS(Physical Coding Sublayer)는 이 제어 문자와 바이트를 64b/66
  ]}
 ```
 
-광 송신부는 비트 두 개를 Gray 부호로 광 세기 단계에 대응시킨다. `00`은 0단계, `01`은 1단계, `11`은 2단계, `10`은 3단계이며, 이웃한 두 단계는 비트 하나만 다르다([IEEE 802.3cd 작업반 자료 6쪽](https://www.ieee802.org/3/cd/public/May16/anslow_3cd_01_0516.pdf#page=6))[^39]. 따라서 잡음 때문에 수신부가 이웃한 단계로 잘못 읽어도 두 비트 가운데 하나만 틀린다([5쪽](https://www.ieee802.org/3/cd/public/May16/anslow_3cd_01_0516.pdf#page=5))[^39]. 선로에 나가는 비트는 scrambler와 RS-FEC를 거친 값이므로 preamble의 `0x55` 무늬가 그대로 보이지 않는다. 그래서 다이어그램 12는 임의의 예시 비트열 `0001111001100011`을 PAM4로 보낼 때 광 세기가 바뀌는 모양을 보여 준다.
+광 송신부는 비트 두 개를 Gray 부호로 광 세기 단계에 대응시킨다. `00`은 0단계, `01`은 1단계, `11`은 2단계, `10`은 3단계이며, 이웃한 두 단계는 비트 하나만 다르다([IEEE 802.3cd 작업반 자료 6쪽](https://www.ieee802.org/3/cd/public/May16/anslow_3cd_01_0516.pdf#page=6))[^39]. 따라서 잡음 때문에 수신부가 이웃한 단계로 잘못 읽어도 두 비트 가운데 하나만 틀린다([5쪽](https://www.ieee802.org/3/cd/public/May16/anslow_3cd_01_0516.pdf#page=5))[^39]. 선로에 나가는 비트는 scrambler와 RS-FEC를 거친 값이므로 preamble의 `0x55` 무늬가 그대로 보이지 않는다. 그래서 다이어그램 13은 임의의 예시 비트열 `0001111001100011`을 PAM4로 보낼 때 광 세기가 바뀌는 모양을 보여 준다.
 
 ```canvas
 {"label": "An example bit stream 00 01 11 10 01 10 00 11 sent as PAM4. Each pair of bits picks one of four optical power levels by Gray coding: 00 is level 0, 01 is level 1, 11 is level 2 and 10 is level 3, so adjacent levels differ in one bit. The power steps to 0, 1, 2, 3, 1, 3, 0 and 2, one level per symbol.",
