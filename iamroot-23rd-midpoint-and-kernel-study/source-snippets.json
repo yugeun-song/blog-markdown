@@ -1,0 +1,24 @@
+{
+  "schema": "source-snippets/2",
+  "blocks": {
+    "PageAnon": {
+      "path": "include/linux/page-flags.h",
+      "symbol": "PageAnon",
+      "lang": "c",
+      "default": "4.6.7",
+      "versions": {
+        "4.6.7": {
+          "ref": "v4.6.7",
+          "commit": "096998b11906dd79df5af4d688c9974342dd09f2",
+          "tree": "stable",
+          "segments": [
+            {
+              "startLine": 374,
+              "code": "static __always_inline int PageAnon(struct page *page)\n{\n\tpage = compound_head(page);\n\treturn ((unsigned long)page->mapping & PAGE_MAPPING_ANON) != 0;\n}"
+            }
+          ]
+        }
+      }
+    }
+  }
+}
