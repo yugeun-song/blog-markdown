@@ -60,6 +60,53 @@ make BUILD_TLS=yes CC=clang
 
 호스트와 컨테이너 모두 `tls.c`에서 같은 오류 3개를 내고 빌드가 멈춘다. 다음은 호스트의 출력이며, 오류가 나기 전의 부분은 `(...)`로 생략했다.
 
+```text
+(...)
+    CC threads_mngr.o
+    CC timeout.o
+    CC tls.o
+tls.c:590:35: error: 'X509_STORE_get0_objects' is deprecated: Since OpenSSL 4.0; use X509_STORE_get1_objects() [-Werror,-Wdeprecated-declarations]
+  590 |     STACK_OF(X509_OBJECT) *objs = X509_STORE_get0_objects(store);
+      |                                   ^
+/usr/include/openssl/x509_vfy.h:680:1: note: 'X509_STORE_get0_objects' has been explicitly marked deprecated here
+  680 | OSSL_DEPRECATEDIN_4_0_FOR("use X509_STORE_get1_objects()")
+      | ^
+/usr/include/openssl/macros.h:208:40: note: expanded from macro 'OSSL_DEPRECATEDIN_4_0_FOR'
+  208 | #define OSSL_DEPRECATEDIN_4_0_FOR(msg) OSSL_DEPRECATED_FOR(4.0, msg)
+      |                                        ^
+/usr/include/openssl/macros.h:59:20: note: expanded from macro 'OSSL_DEPRECATED_FOR'
+   59 |     __attribute__((deprecated("Since OpenSSL " #since "; " message)))
+      |                    ^
+tls.c:1516:19: error: 'ASN1_STRING_length' is deprecated: Since OpenSSL 4.1; use ASN1_STRING_get_length() [-Werror,-Wdeprecated-declarations]
+ 1516 |     int str_len = ASN1_STRING_length(data);
+      |                   ^
+/usr/include/openssl/asn1.h:793:1: note: 'ASN1_STRING_length' has been explicitly marked deprecated here
+  793 | OSSL_DEPRECATEDIN_4_1_FOR("use ASN1_STRING_get_length()")
+      | ^
+/usr/include/openssl/macros.h:197:40: note: expanded from macro 'OSSL_DEPRECATEDIN_4_1_FOR'
+  197 | #define OSSL_DEPRECATEDIN_4_1_FOR(msg) OSSL_DEPRECATED_FOR(4.1, msg)
+      |                                        ^
+/usr/include/openssl/macros.h:59:20: note: expanded from macro 'OSSL_DEPRECATED_FOR'
+   59 |     __attribute__((deprecated("Since OpenSSL " #since "; " message)))
+      |                    ^
+tls.c:1540:27: error: 'ASN1_STRING_length' is deprecated: Since OpenSSL 4.1; use ASN1_STRING_get_length() [-Werror,-Wdeprecated-declarations]
+ 1540 |             int uri_len = ASN1_STRING_length(uri_asn1);
+      |                           ^
+/usr/include/openssl/asn1.h:793:1: note: 'ASN1_STRING_length' has been explicitly marked deprecated here
+  793 | OSSL_DEPRECATEDIN_4_1_FOR("use ASN1_STRING_get_length()")
+      | ^
+/usr/include/openssl/macros.h:197:40: note: expanded from macro 'OSSL_DEPRECATEDIN_4_1_FOR'
+  197 | #define OSSL_DEPRECATEDIN_4_1_FOR(msg) OSSL_DEPRECATED_FOR(4.1, msg)
+      |                                        ^
+/usr/include/openssl/macros.h:59:20: note: expanded from macro 'OSSL_DEPRECATED_FOR'
+   59 |     __attribute__((deprecated("Since OpenSSL " #since "; " message)))
+      |                    ^
+3 errors generated.
+make[1]: *** [Makefile:834: tls.o] Error 1
+make[1]: Leaving directory '/tmp/valkey-build-test/src'
+make: *** [Makefile:6: all] Error 2
+```
+
 OpenSSL 4.1.1에서 GCC 16.2.1과 Clang 23.1.7로 빌드한 결과는 다음과 같다.
 
 | valkey | GCC | Clang |
@@ -124,9 +171,39 @@ Homebrew에서는 OpenSSL이 시스템 경로에 설치되지 않으므로 `make
 
 빌드 결과는 다음과 같다.
 
+| 배포판 | OpenSSL | 수정 직전, GCC | 수정 직전, Clang | 수정 커밋, GCC | 수정 커밋, Clang |
+|---|---|---|---|---|---|
+| Arch Linux | **4.1.1** | 실패(오류 2개) | 실패(오류 3개) | 성공 | 성공 |
+| Homebrew | **4.1.1** | 실패(오류 3개) | 실패(오류 3개) | 성공 | 성공 |
+| Fedora Rawhide | **4.0.4** | 성공 | 실패(오류 1개) | 성공 | 성공 |
+| Fedora 45 | **4.0.4** | 성공 | 실패(오류 1개) | 성공 | 성공 |
+| Ubuntu 26.10 | **4.0.3** | 성공 | 실패(오류 1개) | 성공 | 성공 |
+| Ubuntu 26.04 LTS | 3.5.5 | 성공 | 성공 | 성공 | 성공 |
+| Debian unstable | 3.6.5 | 성공 | 성공 | 성공 | 성공 |
+| Debian 13 | 3.5.10 | 성공 | 성공 | 성공 | 성공 |
+| Alpine 3.24 | 3.5.10 | 성공 | 성공 | 성공 | 성공 |
+| openSUSE Tumbleweed | 3.5.3 | 성공 | 성공 | 성공 | 성공 |
+| nixpkgs(`openssl_3_5`) | 3.5.9 | 성공 | 성공 | 성공 | 성공 |
+| nixpkgs(`openssl_4_1`) | **4.1.1** | 실패(오류 2개) | 실패(오류 3개) | 성공 | 성공 |
+
 두 함수 중 OpenSSL 4.0에서 deprecated된 것은 `X509_STORE_get0_objects()`뿐이므로 4.0에서는 Clang만 오류를 1개 내고, 4.1에서는 GCC와 Clang이 모두 실패한다. Homebrew에서 GCC의 오류가 3개인 것은 OpenSSL 헤더의 위치를 `-I`로 지정했기 때문이다. OpenSSL 3.x에서는 수정 전에도 빌드된다. 수정 커밋은 확인한 모든 환경에서 빌드에 성공했다.
 
 빌드에 쓴 OpenSSL과 컴파일러의 패키지 버전은 다음과 같다. Homebrew 행의 GCC는 이미지에 들어 있는 Ubuntu 22.04의 패키지이다.
+
+| 배포판 | 배포판 버전 | OpenSSL | GCC | Clang |
+|---|---|---|---|---|
+| Arch Linux | 20261213.0.638843 | 4.1.1-1 | 16.2.1+r23+gd564253eb6c8-1 | 23.1.7-1 |
+| Homebrew | 7.0.21 | 4.1.1 | 11.4.0-1ubuntu1~22.04.2 | 23.1.7_1 |
+| Fedora Rawhide | 46 | 4.0.4-1.fc46 | 16.2.1-5.fc46 | 23.1.7-1.fc46 |
+| Fedora 45 | 45 | 4.0.4-1.fc45 | 16.2.1-3.fc45 | 23.1.6-1.fc45 |
+| Ubuntu 26.10 | 26.10 | 4.0.3-1ubuntu1 | 15.3.0-4ubuntu1 | 22.1.8-1ubuntu1 |
+| Ubuntu 26.04 LTS | 26.04.1 | 3.5.5-1ubuntu3.8 | 15.2.0-16ubuntu1 | 21.1.8-6ubuntu1 |
+| Debian unstable | forky/sid | 3.6.5-2 | 16.2.0-9 | 23.1.7-1+b1 |
+| Debian 13 | 13.8 | 3.5.10-1~deb13u1 | 14.2.0-19 | 19.1.7-3+b1 |
+| Alpine 3.24 | 3.24.4 | 3.5.10-r0 | 15.2.0-r5 | 22.1.3-r2 |
+| openSUSE Tumbleweed | 20261215 | 3.5.3-11.2 | 16.2.1+git9901-1.2 | 23.1.7-1.1 |
+| nixpkgs(`openssl_3_5`) | 26.11pre | 3.5.9 | 16.2.0 | 21.1.8 |
+| nixpkgs(`openssl_4_1`) | 26.11pre | 4.1.1 | 16.2.0 | 21.1.8 |
 
 조사한 배포판 중 OpenSSL 4.1을 쓰는 곳은 모두 플래그를 제거해 문제를 피한다. Arch Linux는 빌드하기 전에 `sed`로 valkey의 Makefile에서 이 플래그를 지운다([`PKGBUILD:72`](https://gitlab.archlinux.org/archlinux/packaging/packages/valkey/-/blob/fbe9bf6ca5215a27ca76ea63acc03d03bed26f45/PKGBUILD#L72))[^6]. Homebrew는 valkey에만 따로 조치하지 않는다. 패키지를 빌드할 때 기본으로 쓰는 컴파일러 래퍼가 `-W`로 시작하는 옵션을 대부분 걸러 내면서 이 플래그도 함께 사라진다([`Library/Homebrew/shims/super/cc:244`](https://github.com/Homebrew/brew/blob/893c4f5394e7b09e074132cfc639bcab40ef9402/Library/Homebrew/shims/super/cc#L244))[^7].
 
@@ -443,6 +520,13 @@ gcc -std=gnu11 -Wall -Wextra convert.c -o convert
 ```
 
 x86-64 Arch Linux에서 실행한 출력은 다음과 같다. GCC 16.2.1 대신 Clang 23.1.7로 컴파일해도 출력은 같다.
+
+```text
+sizeof(int) = 4, sizeof(size_t) = 8
+int  5 -> size_t 5, (5 == 0) ? false
+int  0 -> size_t 0, (0 == 0) ? true
+int -1 -> size_t 18446744073709551615, (18446744073709551615 == 0) ? false
+```
 
 `== 0` 검사의 결과로 정리하면 다음과 같다.
 
