@@ -1,0 +1,6 @@
+{
+  "title": "valkey에 인생 첫 오픈소스 컨트리뷰션을 하다",
+  "date": "2026-12-15",
+  "tags": ["valkey", "open-source", "openssl", "linux"],
+  "excerpt": "OpenSSL 4.x에서 깨지는 valkey의 TLS 빌드를 고친 첫 오픈소스 기여"
+}
