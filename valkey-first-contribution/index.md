@@ -92,15 +92,107 @@ OpenSSL 4.0을 쓰는 Fedora와 Ubuntu 26.10은 플래그를 유지하고도 빌
 
 분기 조건에는 `OPENSSL_VERSION_NUMBER`를 쓴다. 이 매크로는 버전을 `0xMNN00PP0L` 형식으로 나타내므로([`include/openssl/opensslv.h.in:113`](https://github.com/openssl/openssl/blob/e6d19b7ea82019f3b12f1dc6c291e4d7bda36e39/include/openssl/opensslv.h.in#L113))[^4], 4.0.0은 `0x40000000L`이고 4.1.0은 `0x40100000L`이다. 두 함수가 deprecated된 버전이 다르므로 분기의 경계도 다르다. 다이어그램 1과 같이 4.0.x에서는 인증서 목록을 얻는 함수만 바뀌고, 4.1부터는 두 함수가 모두 바뀐다.
 
+```canvas
+{
+  "id": "openssl-version-branches",
+  "label": "OpenSSL 버전에 따라 컴파일되는 함수. areAllCaCertsValid()는 4.0 미만에서 X509_STORE_get0_objects()를, 4.0 이상에서 X509_STORE_get1_objects()를 호출한다. asn1StringLength()는 4.1 미만에서 ASN1_STRING_length()를, 4.1 이상에서 ASN1_STRING_get_length()를 호출한다",
+  "items": [
+    {"text": "4.0 미만", "x": 115, "y": 0, "anchor": "middle"},
+    {"text": "4.0.x", "x": 345, "y": 0, "anchor": "middle"},
+    {"text": "4.1 이상", "x": 575, "y": 0, "anchor": "middle"},
+    {"text": "0x40000000L", "x": 230, "y": 42, "anchor": "middle", "role": "note"},
+    {"text": "0x40100000L", "x": 460, "y": 42, "anchor": "middle", "role": "note"},
+    {"line": [[230, 60], "ca|1.top"], "dash": true},
+    {"line": [[460, 60], [460, 126]], "dash": true},
+    {"text": "areAllCaCertsValid()", "x": 0, "y": 98, "role": "note"},
+    {"row": "ca", "x": 0, "y": 126, "h": 72, "cells": [
+      {"w": 230, "label": ["X509_STORE_", "get0_objects()"]},
+      {"w": 460, "label": "X509_STORE_get1_objects()", "fill": "blue"}
+    ]},
+    {"line": [[230, 198], [230, 284]], "dash": true},
+    {"line": [[460, 198], "len|1.top"], "dash": true},
+    {"text": "asn1StringLength()", "x": 0, "y": 256, "role": "note"},
+    {"row": "len", "x": 0, "y": 284, "h": 72, "cells": [
+      {"w": 460, "label": "ASN1_STRING_length()"},
+      {"w": 230, "label": ["ASN1_STRING_", "get_length()"], "fill": "blue"}
+    ]}
+  ]
+}
+```
+
 ### X509_STORE_get0_objects()
 
 `X509_STORE_get0_objects()`는 인증서 저장소인 `X509_STORE`에 들어 있는 객체의 목록을 반환하는 함수이며, OpenSSL 4.0.0에서 deprecated됐다([`include/openssl/x509_vfy.h.in:429`](https://github.com/openssl/openssl/blob/11b7b6ea3b65a584e1d31408ed1bdb139465cffd/include/openssl/x509_vfy.h.in#L429))[^11]. 이 함수는 저장소 내부의 목록을 가리키는 포인터를 그대로 반환한다. 그래서 여러 스레드가 저장소를 공유하면 호출하기 전에 `X509_STORE_lock()`으로 잠가야 한다([`doc/man3/X509_STORE_get0_param.pod:32`](https://github.com/openssl/openssl/blob/e6d19b7ea82019f3b12f1dc6c291e4d7bda36e39/doc/man3/X509_STORE_get0_param.pod?plain=1#L32))[^4]. 대체 함수 `X509_STORE_get1_objects()`는 이 문제를 피하려고 3.3.0에 추가됐다([`CHANGES.md:4158`](https://github.com/openssl/openssl/blob/e6d19b7ea82019f3b12f1dc6c291e4d7bda36e39/CHANGES.md?plain=1#L4158))[^4]. 새 함수는 목록의 스냅샷을 반환하고, 호출한 쪽이 이 스냅샷을 해제해야 한다.
 
 valkey에서는 CA 인증서가 모두 유효한지 검사하는 `areAllCaCertsValid()`가 이 함수를 호출한다.
 
+<!-- source-ref repo="https://github.com/valkey-io/valkey" path="src/tls.c" commit="aee49d498e9d3048c79cb708db00f364ce27b89e" start="587" -->
+```c
+static bool areAllCaCertsValid(SSL_CTX *ctx) {
+    X509_STORE *store = SSL_CTX_get_cert_store(ctx);
+    if (!store) return false;
+#if OPENSSL_VERSION_NUMBER >= 0x40000000L
+    /* X509_STORE_get0_objects() is deprecated in OpenSSL 4.0. */
+    STACK_OF(X509_OBJECT) *objs = X509_STORE_get1_objects(store);
+#else
+    STACK_OF(X509_OBJECT) *objs = X509_STORE_get0_objects(store);
+#endif
+    if (!objs) return false;
+    bool valid = true;
+    for (int i = 0; i < sk_X509_OBJECT_num(objs); i++) {
+        X509_OBJECT *obj = sk_X509_OBJECT_value(objs, i);
+        int type = X509_OBJECT_get_type(obj);
+        if (type == X509_LU_X509) {
+            X509 *ca_cert = X509_OBJECT_get0_X509(obj);
+            if (ca_cert && !isCertValid(ca_cert)) {
+                valid = false;
+                break;
+            }
+        }
+    }
+#if OPENSSL_VERSION_NUMBER >= 0x40000000L
+    sk_X509_OBJECT_pop_free(objs, X509_OBJECT_free);
+#endif
+    return valid;
+}
+```
+
 함수 이름만 바꾸면 메모리가 누수된다. 기존 코드는 유효하지 않은 인증서를 찾으면 반복문 안에서 바로 `false`를 반환했다. 새 함수를 쓸 때는 반환하기 전에 목록을 해제해야 하므로, 결과를 `valid`에 저장하고 `break`로 빠져나와 한곳에서 해제하도록 바꿨다. 대체 함수는 3.3.0부터 쓸 수 있지만, 4.0 미만에서는 기존 동작이 달라지지 않도록 원래 함수를 그대로 호출한다.
 
 새 함수를 쓸 때 해제할 범위는 다이어그램 2의 파란색 부분이다. `X509_STORE_get1_objects()`는 목록과 그 안의 `X509_OBJECT`를 새로 할당한다. 인증서인 `X509`는 복사하지 않고 참조 횟수만 늘려 공유한다([`crypto/x509/x509_lu.c:732`](https://github.com/openssl/openssl/blob/e6d19b7ea82019f3b12f1dc6c291e4d7bda36e39/crypto/x509/x509_lu.c#L732), `x509_object_dup()`)[^4]. `sk_X509_OBJECT_pop_free()`는 스냅샷의 목록과 `X509_OBJECT`를 해제하면서 늘렸던 참조 횟수를 다시 줄인다. 따라서 `X509_STORE`가 쓰는 인증서는 그대로 남는다.
+
+```canvas
+{
+  "id": "x509-store-objects-ownership",
+  "label": "X509_STORE_get0_objects()는 X509_STORE가 소유한 목록을 그대로 가리킨다. X509_STORE_get1_objects()는 목록과 X509_OBJECT를 새로 할당한 스냅샷을 반환하며, 두 목록의 X509_OBJECT는 같은 X509 인증서를 가리킨다. 스냅샷은 호출한 쪽이 sk_X509_OBJECT_pop_free()로 해제한다",
+  "items": [
+    {"text": "X509_STORE_get0_objects()", "x": 110, "y": 0, "anchor": "middle"},
+    {"arrow": [[110, 18], "own.top"]},
+    {"column": "own", "x": 0, "y": 76, "w": 220, "cells": [
+      {"h": 72, "label": "X509_OBJECT", "id": "own0"},
+      {"h": 72, "label": "X509_OBJECT", "id": "own1"}
+    ]},
+    {"text": "X509_STORE의 목록", "x": 110, "y": 250, "anchor": "middle"},
+    {"text": "X509_STORE가 해제", "x": 110, "y": 278, "anchor": "middle", "role": "note"},
+    {"box": "ca0", "x": 290, "y": 88, "w": 110, "h": 48, "label": "X509"},
+    {"box": "ca1", "x": 290, "y": 160, "w": 110, "h": 48, "label": "X509"},
+    {"text": "공유하는 인증서", "x": 345, "y": 250, "anchor": "middle"},
+    {"text": "참조 횟수로 관리", "x": 345, "y": 278, "anchor": "middle", "role": "note"},
+    {"text": "X509_STORE_get1_objects()", "x": 580, "y": 0, "anchor": "middle"},
+    {"arrow": [[580, 18], "snap.top"], "tone": "blue"},
+    {"column": "snap", "x": 470, "y": 76, "w": 220, "cells": [
+      {"h": 72, "label": "X509_OBJECT", "id": "snap0", "fill": "blue"},
+      {"h": 72, "label": "X509_OBJECT", "id": "snap1", "fill": "blue"}
+    ]},
+    {"text": "스냅샷", "x": 580, "y": 250, "anchor": "middle"},
+    {"text": "호출한 쪽이 해제", "x": 580, "y": 278, "anchor": "middle", "role": "note"},
+    {"arrow": ["own0.right", "ca0.left"]},
+    {"arrow": ["own1.right", "ca1.left"]},
+    {"arrow": ["snap0.left", "ca0.right"], "tone": "blue"},
+    {"arrow": ["snap1.left", "ca1.right"], "tone": "blue"}
+  ]
+}
+```
 
 ### ASN1_STRING_length()
 
@@ -108,9 +200,59 @@ valkey에서는 CA 인증서가 모두 유효한지 검사하는 `areAllCaCertsV
 
 valkey에서는 인증서의 subject 필드를 읽는 `getCertSubjectFieldByName()`과 SAN URI로 사용자를 찾는 `getValidUserFromCertSanUri()`가 이 함수를 호출했다. 두 곳에 같은 분기를 넣는 대신 `asn1StringLength()`라는 작은 함수를 만들어 함께 쓰게 했다.
 
+<!-- source-ref repo="https://github.com/valkey-io/valkey" path="src/tls.c" commit="aee49d498e9d3048c79cb708db00f364ce27b89e" start="1488" -->
+```c
+/* Return the length in bytes of the content of s, or 0 if it has none.
+ *
+ * ASN1_STRING_length() is deprecated in OpenSSL 4.1 in favor of
+ * ASN1_STRING_get_length(), which returns a size_t and reports a length
+ * that does not fit (a negative one) as 0. Older versions only have the
+ * int variant, so a negative length is mapped to 0 the same way. */
+static size_t asn1StringLength(const ASN1_STRING *s) {
+#if OPENSSL_VERSION_NUMBER >= 0x40100000L
+    return ASN1_STRING_get_length(s);
+#else
+    int len = ASN1_STRING_length(s);
+    return len > 0 ? (size_t)len : 0;
+#endif
+}
+```
+
 4.1 미만에서는 `int`로 받은 음수 길이를 0으로 바꿔 새 함수와 같은 결과를 낸다. 호출하는 쪽의 검사도 `str_len <= 0`에서 `str_len == 0`으로 바꿨다. 그래서 어느 버전으로 빌드하든 비어 있거나 길이가 잘못된 문자열은 이전처럼 걸러진다.
 
 이렇게 구한 길이는 인증서의 문자열을 valkey의 문자열 타입인 `sds`로 복사할 때 쓴다. 다이어그램 3은 CN이 `alice`인 인증서를 예로 든 것이다. `ASN1_STRING_get0_data()`가 반환하는 포인터는 OpenSSL이 소유한 메모리를 가리키므로 valkey가 해제하면 안 된다. `getCertSubjectFieldByName()`은 `sdsnewlen()`으로 `str_len`바이트를 새 메모리에 복사해 반환하고([`src/tls.c:1544`](https://github.com/valkey-io/valkey/blob/aee49d498e9d3048c79cb708db00f364ce27b89e/src/tls.c#L1544))[^2], 이 `sds`는 valkey가 다 쓴 뒤 `sdsfree()`로 해제한다. 원본 문자열의 끝에 NUL이 있다는 보장은 없으므로([`CHANGES.md:618`](https://github.com/openssl/openssl/blob/e6d19b7ea82019f3b12f1dc6c291e4d7bda36e39/CHANGES.md?plain=1#L618))[^4] 길이를 정확히 구해야 한다. deprecated된 것은 길이를 구하는 함수뿐이므로, 이 문자열을 `sds`로 복사하고 해제하는 코드는 바꿀 필요가 없었다.
+
+```canvas
+{
+  "id": "asn1-string-to-sds",
+  "label": "CN이 alice인 인증서에서 ASN1_STRING의 data는 OpenSSL이 소유한 5바이트를 가리킨다. sdsnewlen()은 이 5바이트를 새로 할당한 sds에 복사하고 끝에 NUL을 붙인다. 반환된 cn은 헤더 다음의 첫 글자를 가리키며 valkey가 sdsfree()로 해제한다",
+  "items": [
+    {"text": "ASN1_STRING", "x": 65, "y": -20, "anchor": "middle"},
+    {"column": "asn1", "x": 0, "y": 0, "w": 130, "cells": [
+      {"h": 44, "label": "data", "id": "data"},
+      {"h": 44, "label": "type"},
+      {"h": 44, "label": "length = 5"}
+    ]},
+    {"row": "buf", "x": 260, "y": 0, "h": 44, "cells": [
+      {"w": 44, "label": "a"}, {"w": 44, "label": "l"}, {"w": 44, "label": "i"}, {"w": 44, "label": "c"}, {"w": 44, "label": "e"}
+    ]},
+    {"arrow": ["data.right", "buf.left"]},
+    {"line": ["buf|0.top", [260, -26]]},
+    {"line": ["buf|5.top", [480, -26]]},
+    {"dimension": [[260, -14], [480, -14]], "label": "str_len = 5"},
+    {"text": ["OpenSSL이 소유", "valkey는 읽기만 함"], "x": 544, "y": 22, "role": "note"},
+    {"arrow": [[370, 44], [370, 150]], "tone": "blue", "label": {"text": "sdsnewlen(str, str_len)", "side": "right"}},
+    {"row": "sds", "x": 170, "y": 150, "h": 44, "cells": [
+      {"w": 90, "label": "header", "fill": "blue"},
+      {"w": 44, "label": "a", "fill": "blue"}, {"w": 44, "label": "l", "fill": "blue"}, {"w": 44, "label": "i", "fill": "blue"}, {"w": 44, "label": "c", "fill": "blue"}, {"w": 44, "label": "e", "fill": "blue"},
+      {"w": 44, "label": "\\0", "fill": "blue"}
+    ]},
+    {"text": ["valkey가 할당", "sdsfree()로 해제"], "x": 544, "y": 172, "role": "note"},
+    {"text": "cn", "x": 260, "y": 240, "anchor": "middle", "tone": "blue", "id": "cn"},
+    {"arrow": ["cn.top", "sds|1.bottom"], "tone": "blue"}
+  ]
+}
+```
 
 2026년 12월 16일 기준으로 이 수정은 `unstable` 브랜치에만 있고 정식 릴리스에는 아직 포함되지 않았다. 다만 백포팅 대상으로 지정되어, [PR 페이지](https://github.com/valkey-io/valkey/pull/5740)의 프로젝트 보드에 valkey 9.0, 9.1, 9.2가 모두 “To be backported” 상태로 표시되어 있다[^1]. 세 버전에서 백포팅이 필요한 부분은 `ASN1_STRING_length()` 수정이다. `X509_STORE_get0_objects()`를 호출하는 코드는 현재 세 버전의 브랜치에 없다.
 
