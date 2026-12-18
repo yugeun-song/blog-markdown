@@ -4,7 +4,7 @@
 
 ## Ethernet Frame
 
-Ethernet 프레임과 Ethernet 헤더는 구별해야 한다. 프레임은 MAC 계층이 주고받는 데이터 단위이고, 헤더는 그 프레임의 앞부분이다. VLAN 태그가 없는 프레임에서는 맨 앞 14바이트가 헤더에 해당하며, IEEE 802.1Q VLAN 태그가 붙은 프레임의 구조는 뒤의 'VLAN 태그와 EtherType' 절에서 다룬다. 'Ethernet 헤더'와 'Ethernet 프레임 헤더'는 같은 것을 의미한다. 리눅스 커널의 `struct ethhdr`([`include/uapi/linux/if_ether.h:164`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/uapi/linux/if_ether.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n164)) 주석도 이 헤더를 'Ethernet frame header'라고 부른다[^2]. VLAN 태그가 없는 프레임의 구조는 다이어그램 1과 같다.
+Ethernet 프레임과 Ethernet 헤더는 구별해야 한다. 프레임은 MAC 계층이 주고받는 데이터 단위이고, 헤더는 그 프레임의 앞부분이다. VLAN 태그가 없는 프레임에서는 맨 앞 14바이트가 헤더에 해당하며, IEEE 802.1Q VLAN 태그가 붙은 프레임의 구조는 뒤의 'VLAN 태그와 EtherType' 절에서 다룬다. 'Ethernet 헤더'와 'Ethernet 프레임 헤더'는 같은 것을 의미한다. 리눅스 커널의 `struct ethhdr`([`include/uapi/linux/if_ether.h:174`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/uapi/linux/if_ether.h?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n174)) 주석도 이 헤더를 'Ethernet frame header'라고 부른다[^2]. VLAN 태그가 없는 프레임의 구조는 다이어그램 1과 같다.
 
 ```canvas
 {"label": "An untagged Ethernet frame on the wire: a 7-octet preamble and a 1-octet SFD come before the MAC frame of 64 to 1518 octets, whose first 14 octets (destination, source and Length/Type) are the Ethernet header, followed by 46 to 1500 octets of data and a 4-octet FCS",
@@ -64,7 +64,7 @@ MAC 프레임의 구조는 Destination MAC address 필드부터 FCS(Frame Check 
 
 마지막 FCS는 Destination MAC address부터 패딩까지를 덮는 32비트 CRC 값이다[^4]. 보내는 쪽 MAC은 이 범위의 CRC를 계산해 FCS 필드에 넣고, 받는 쪽 MAC은 받은 프레임의 CRC를 다시 계산해 FCS와 다르면 그 프레임을 오류(`frameCheckError`)로 처리한다[^4]. VLAN 태그가 붙은 프레임에서는 VLAN 태그도 이 범위에 들어간다.
 
-FCS의 CRC는 흔히 IEEE CRC-32라고 부르는 32비트 CRC이다. CRC-32라는 이름이 붙은 CRC에도 생성 다항식이 다른 변형이 있어서, 리눅스 커널은 Ethernet에서 널리 쓰이는 IEEE CRC-32를 `crc32_le()`로, 다항식이 다른 CRC-32C(Castagnoli CRC)를 `crc32c()`로 따로 계산한다([`include/linux/crc32.h:15`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/linux/crc32.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n15), [`include/linux/crc32.h:68`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/linux/crc32.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n68))[^2]. 두 CRC의 생성 다항식은 인용 1과 같다.
+FCS의 CRC는 흔히 IEEE CRC-32라고 부르는 32비트 CRC이다. CRC-32라는 이름이 붙은 CRC에도 생성 다항식이 다른 변형이 있어서, 리눅스 커널은 Ethernet에서 널리 쓰이는 IEEE CRC-32를 `crc32_le()`로, 다항식이 다른 CRC-32C(Castagnoli CRC)를 `crc32c()`로 따로 계산한다([`include/linux/crc32.h:15`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/linux/crc32.h?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n15), [`include/linux/crc32.h:68`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/linux/crc32.h?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n68))[^2]. 두 CRC의 생성 다항식은 인용 1과 같다.
 
 <!-- source-ref id="crc32" -->
 ```c
@@ -105,11 +105,11 @@ u32 crc32_le(u32 crc, const void *p, size_t len);
 u32 crc32c(u32 crc, const void *p, size_t len);
 ```
 
-일부 프레임의 FCS를 NIC 대신 소프트웨어로 만드는 드라이버도 이 CRC를 쓴다. Cadence MACB/GEM Ethernet 컨트롤러 드라이버의 `macb_pad_and_fcs()`는 짧은 프레임에 패딩을 붙인 뒤, `crc32_le()`의 결과를 반전한 값을 하위 바이트부터 프레임 끝에 FCS로 덧붙인다([`drivers/net/ethernet/cadence/macb_main.c:2375`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/drivers/net/ethernet/cadence/macb_main.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n2375))[^2]. 해당 코드는 인용 2와 같다.
+일부 프레임의 FCS를 NIC 대신 소프트웨어로 만드는 드라이버도 이 CRC를 쓴다. Cadence MACB/GEM Ethernet 컨트롤러 드라이버의 `macb_pad_and_fcs()`는 짧은 프레임에 패딩을 붙인 뒤, `crc32_le()`의 결과를 반전한 값을 하위 바이트부터 프레임 끝에 FCS로 덧붙인다([`drivers/net/ethernet/cadence/macb_main.c:2680`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/drivers/net/ethernet/cadence/macb_main.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n2680))[^2]. 해당 코드는 인용 2와 같다.
 
 <!-- source-ref id="macb_pad_and_fcs" -->
 ```c
-static int macb_pad_and_fcs(struct sk_buff **skb, struct net_device *ndev)
+static int macb_pad_and_fcs(struct sk_buff **skb, bool add_fcs)
 
 /* ... */
 
@@ -123,15 +123,15 @@ add_fcs:
 	skb_put_u8(*skb, (fcs >> 16)	& 0xff);
 	skb_put_u8(*skb, (fcs >> 24)	& 0xff);
 
-	return 0;
+	return ETH_FCS_LEN;
 }
 ```
 
-FCS 검사를 넓은 의미로 체크섬 검사라고 부르기도 하며, 리눅스 커널 문서도 FCS를 'Ethernet Frame Checksum'이라고 적는다([`Documentation/networking/netdev-features.rst:151`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/Documentation/networking/netdev-features.rst?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n151))[^2]. 하지만 계산 방식으로 보면 CRC 검사이다. IP, UDP, TCP가 쓰는 인터넷 체크섬은 바이트 두 개씩 묶은 16비트 정수들의 1의 보수 합으로 구하므로([RFC 1071 1절](https://www.rfc-editor.org/rfc/rfc1071.html#section-1))[^9], 생성 다항식으로 계산하는 CRC와 다르다. ethtool에서도 수신 체크섬 기능 `rx-checksum`과 FCS 기능 `rx-fcs`는 서로 다른 기능이다([`net/ethtool/common.c:60`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/net/ethtool/common.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n60))[^2]. 그래서 이 글에서는 이 과정을 CRC 검사라고 부른다.
+FCS 검사를 넓은 의미로 체크섬 검사라고 부르기도 하며, 리눅스 커널 문서도 FCS를 'Ethernet Frame Checksum'이라고 적는다([`Documentation/networking/netdev-features.rst:172`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/Documentation/networking/netdev-features.rst?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n172))[^2]. 하지만 계산 방식으로 보면 CRC 검사이다. IP, UDP, TCP가 쓰는 인터넷 체크섬은 바이트 두 개씩 묶은 16비트 정수들의 1의 보수 합으로 구하므로([RFC 1071 1절](https://www.rfc-editor.org/rfc/rfc1071.html#section-1))[^9], 생성 다항식으로 계산하는 CRC와 다르다. ethtool에서도 수신 체크섬 기능 `rx-checksum`과 FCS 기능 `rx-fcs`는 서로 다른 기능이다([`net/ethtool/common.c:63`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/net/ethtool/common.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n63))[^2]. 그래서 이 글에서는 이 과정을 CRC 검사라고 부른다.
 
 #### 리눅스 커널과 glibc의 프레임 길이 상수
 
-리눅스 커널은 UAPI 헤더 `include/uapi/linux/if_ether.h`에서 preamble, SFD, FCS를 뺀 프레임 길이를 정의한다. 따라서 `ETH_ZLEN`은 60바이트, `ETH_FRAME_LEN`은 1514바이트이다. 데이터 필드의 최대 길이 1500바이트는 `ETH_DATA_LEN`이다. 같은 파일의 `struct ethhdr`에는 프레임 앞 14바이트에 해당하는 필드만 있다. v6.18의 길이 상수와 헤더 정의는 인용 3과 같다.
+리눅스 커널은 UAPI 헤더 `include/uapi/linux/if_ether.h`에서 preamble, SFD, FCS를 뺀 프레임 길이를 정의한다. 따라서 `ETH_ZLEN`은 60바이트, `ETH_FRAME_LEN`은 1514바이트이다. 데이터 필드의 최대 길이 1500바이트는 `ETH_DATA_LEN`이다. 같은 파일의 `struct ethhdr`에는 프레임 앞 14바이트에 해당하는 필드만 있다. v7.4-rc7 메인라인의 길이 상수와 헤더 정의는 인용 3과 같다.
 
 <!-- source-ref id="if_ether" -->
 ```c
@@ -168,9 +168,9 @@ struct ethhdr {
 } __attribute__((packed));
 ```
 
-glibc의 `<net/ethernet.h>`는 이 UAPI 헤더를 include하고, 커널 상수에 FCS 길이 `ETHER_CRC_LEN`(4바이트)을 더해 VLAN 태그가 없는 프레임의 최소 길이 `ETHER_MIN_LEN`(64바이트)과 최대 길이 `ETHER_MAX_LEN`(1518바이트)을 정의한다[^10]. glibc 2.44의 정의는 인용 4와 같다.
+glibc의 `<net/ethernet.h>`는 이 UAPI 헤더를 include하고, 커널 상수에 FCS 길이 `ETHER_CRC_LEN`(4바이트)을 더해 VLAN 태그가 없는 프레임의 최소 길이 `ETHER_MIN_LEN`(64바이트)과 최대 길이 `ETHER_MAX_LEN`(1518바이트)을 정의한다[^10]. glibc `master`(2.44.9000)의 정의는 인용 4와 같다.
 
-<!-- source-ref project="glibc" repo="https://sourceware.org/git/?p=glibc.git" path="sysdeps/unix/sysv/linux/net/ethernet.h" version="2.44" commit="c3a3a9808ad3ab4a3336836833f83288b672ccbf" start="61" -->
+<!-- source-ref project="glibc" repo="https://sourceware.org/git/?p=glibc.git" path="sysdeps/unix/sysv/linux/net/ethernet.h" version="2.44.9000" commit="fb7db2037eaa94dca387afc38781f5782e86a78e" start="61" -->
 ```c
 #define	ETHER_CRC_LEN	4                        /* bytes in CRC field */
 #define	ETHER_HDR_LEN	ETH_HLEN                 /* total octets in header */
@@ -204,16 +204,16 @@ VLAN 태그가 없는 Ethernet 헤더는 Destination MAC address 6바이트, Sou
 
 유저 모드 프로그램도 `<linux/if_ether.h>`를 include해 인용 3에서 본 `struct ethhdr`와 헤더 길이 상수 `ETH_HLEN`을 쓴다. `struct ethhdr`는 `__attribute__((packed))`로 정의되어 필드 사이에 패딩이 없고, 크기가 `ETH_HLEN`과 같은 14바이트이다.
 
-packet 소켓의 `SOCK_RAW`는 장치 드라이버가 넘긴 패킷 데이터를 그대로 유저 모드 프로그램에 전달한다([`man/man7/packet.7:57`](https://git.kernel.org/pub/scm/docs/man-pages/man-pages.git/tree/man/man7/packet.7?id=1bffe43b9ff4a4d8f73d33f6bd24743f4c1254d6#n57))[^11]. man 페이지 원문의 해당 부분은 인용 5와 같다.
+packet 소켓의 `SOCK_RAW`는 장치 드라이버가 넘긴 패킷 데이터를 그대로 유저 모드 프로그램에 전달한다([`man/man7/packet.7:57`](https://git.kernel.org/pub/scm/docs/man-pages/man-pages.git/tree/man/man7/packet.7?id=b0c8985c20dbc77884e4d01378a3ba2311c0280b#n57))[^11]. man 페이지 원문의 해당 부분은 인용 5와 같다.
 
-<!-- source-ref project="man-pages" repo="https://git.kernel.org/pub/scm/docs/man-pages/man-pages.git" path="man/man7/packet.7" version="6.20" commit="1bffe43b9ff4a4d8f73d33f6bd24743f4c1254d6" start="57" -->
+<!-- source-ref project="man-pages" repo="https://git.kernel.org/pub/scm/docs/man-pages/man-pages.git" path="man/man7/packet.7" version="master" commit="b0c8985c20dbc77884e4d01378a3ba2311c0280b" start="57" -->
 ```text
 .B SOCK_RAW
 packets are passed to and from the device driver without any changes in
 the packet data.
 ```
 
-엔디언은 이렇게 담긴 여러 바이트를 정수 하나로 읽을 때만 생기는 문제이다. `h_dest`와 `h_source`는 정수가 아닌 바이트 배열이므로 엔디언이 없고, 그래서 `__be` 표시도 없다. 반면 `h_proto`는 두 바이트를 16비트 정수 하나로 읽는 필드이고, 인용 3에서 보았다시피, 리눅스 커널은 이 필드를 `__be16`, 즉 상위 바이트가 먼저 오는 빅 엔디언 16비트 값으로 정의한다. 따라서 CPU의 바이트 순서와 상관없이 `ntohs()`로 읽어야 하며, `__be16`은 sparse 검사에만 쓰이는 표시라서 저장 형식은 `__u16`과 같다([`include/uapi/linux/types.h:37`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/uapi/linux/types.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n37))[^2]. `__be16`의 정의는 인용 6과 같다.
+엔디언은 이렇게 담긴 여러 바이트를 정수 하나로 읽을 때만 생기는 문제이다. `h_dest`와 `h_source`는 정수가 아닌 바이트 배열이므로 엔디언이 없고, 그래서 `__be` 표시도 없다. 반면 `h_proto`는 두 바이트를 16비트 정수 하나로 읽는 필드이고, 인용 3에서 보았다시피, 리눅스 커널은 이 필드를 `__be16`, 즉 상위 바이트가 먼저 오는 빅 엔디언 16비트 값으로 정의한다. 따라서 CPU의 바이트 순서와 상관없이 `ntohs()`로 읽어야 하며, `__be16`은 sparse 검사에만 쓰이는 표시라서 저장 형식은 `__u16`과 같다([`include/uapi/linux/types.h:37`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/uapi/linux/types.h?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n37))[^2]. `__be16`의 정의는 인용 6과 같다.
 
 <!-- source-ref id="types_be16" -->
 ```c
@@ -230,7 +230,7 @@ typedef __u16 __bitwise __le16;
 typedef __u16 __bitwise __be16; /* [!hl] */
 ```
 
-sparse는 `bitwise` 속성이 붙은 타입끼리 섞이는지 검사해, 리틀 엔디언 값과 빅 엔디언 값을 섞어 쓰는 실수를 잡는다([`Documentation/dev-tools/sparse.rst:51`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/Documentation/dev-tools/sparse.rst?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n51))[^2]. 해당 문서의 설명은 인용 7과 같다.
+sparse는 `bitwise` 속성이 붙은 타입끼리 섞이는지 검사해, 리틀 엔디언 값과 빅 엔디언 값을 섞어 쓰는 실수를 잡는다([`Documentation/dev-tools/sparse.rst:51`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/Documentation/dev-tools/sparse.rst?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n51))[^2]. 해당 문서의 설명은 인용 7과 같다.
 
 <!-- source-ref id="sparse_rst" -->
 ```text
@@ -242,9 +242,9 @@ vs cpu-endian vs whatever), and there the constant "0" really _is_
 special.
 ```
 
-glibc의 `<net/ethernet.h>`에도 같은 방식으로 `struct ether_header`를 정의했다[^10]. `ether_type`은 `__be16` 표시 없이 `uint16_t`로 두지만 담기는 바이트는 `h_proto`와 같으므로, 이 값도 `ntohs()`로 읽어야 한다. glibc 2.44의 정의는 인용 8과 같다.
+glibc의 `<net/ethernet.h>`에도 같은 방식으로 `struct ether_header`를 정의했다[^10]. `ether_type`은 `__be16` 표시 없이 `uint16_t`로 두지만 담기는 바이트는 `h_proto`와 같으므로, 이 값도 `ntohs()`로 읽어야 한다. glibc `master`(2.44.9000)의 정의는 인용 8과 같다.
 
-<!-- source-ref project="glibc" repo="https://sourceware.org/git/?p=glibc.git" path="sysdeps/unix/sysv/linux/net/ethernet.h" version="2.44" commit="c3a3a9808ad3ab4a3336836833f83288b672ccbf" start="38" -->
+<!-- source-ref project="glibc" repo="https://sourceware.org/git/?p=glibc.git" path="sysdeps/unix/sysv/linux/net/ethernet.h" version="2.44.9000" commit="fb7db2037eaa94dca387afc38781f5782e86a78e" start="38" -->
 ```c
 /* 10Mb/s ethernet header */
 struct ether_header
@@ -261,7 +261,7 @@ struct ether_header
 
 Ethernet 헤더의 목적지 MAC 주소와 출발지 MAC 주소는 각각 6바이트이며 같은 형식으로 해석한다. 첫 바이트를 최상위 비트부터 세면 7번째와 8번째 비트가 주소의 종류를 나타낸다. 7번째 비트는 U/L(Universal/Local) 비트로, 0이면 전역 주소이고 1이면 관리자나 소프트웨어가 정한 로컬 주소이다. 8번째 비트는 **I/G(Individual/Group) 비트로, 0이면 장치 하나를 가리키는 개별 주소이고 1이면 여러 장치를 함께 가리키는 그룹 주소이다**[^12]. 두 비트는 서로 독립이므로 주소 유형은 전역 개별, 전역 그룹, 로컬 개별, 로컬 그룹으로 나뉜다.
 
-리눅스 커널에서는 `is_multicast_ether_addr()`([`include/linux/etherdevice.h:130`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/linux/etherdevice.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n130))가 I/G 비트를, `is_local_ether_addr()`([`include/linux/etherdevice.h:163`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/linux/etherdevice.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n163))가 U/L 비트를 검사한다[^2]. `is_multicast_ether_addr()`는 주소의 앞 바이트들을 정수 하나로 읽기 때문에, CPU가 빅 엔디언인지에 따라 첫 바이트의 위치를 다르게 계산한다. v6.18의 두 함수는 인용 9와 같다.
+리눅스 커널에서는 `is_multicast_ether_addr()`([`include/linux/etherdevice.h:158`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/linux/etherdevice.h?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n158))가 I/G 비트를, `is_local_ether_addr()`([`include/linux/etherdevice.h:191`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/linux/etherdevice.h?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n191))가 U/L 비트를 검사한다[^2]. `is_multicast_ether_addr()`는 주소의 앞 바이트들을 정수 하나로 읽기 때문에, CPU가 빅 엔디언인지에 따라 첫 바이트의 위치를 다르게 계산한다. v7.4-rc7 메인라인의 두 함수는 인용 9와 같다.
 
 <!-- source-ref id="etherdevice" -->
 ```c
@@ -335,7 +335,7 @@ IPv4 멀티캐스트 주소는 `01:00:5E:00:00:00`의 하위 23비트에 IPv4 �
 
 #### 브로드캐스트 초기화와 수신 분류
 
-리눅스 커널 v6.18.60에서 `ether_setup()`은 Ethernet 장치를 초기화하면서 `dev->broadcast`를 `eth_broadcast_addr()`에 넘긴다([`net/ethernet/eth.c:356`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/net/ethernet/eth.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n356))[^2].
+리눅스 커널 v7.4-rc7 메인라인에서 `ether_setup()`은 Ethernet 장치를 초기화하면서 `dev->broadcast`를 `eth_broadcast_addr()`에 넘긴다([`net/ethernet/eth.c:342`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/net/ethernet/eth.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n342))[^2].
 
 <!-- source-ref id="ether_setup" -->
 ```c
@@ -352,7 +352,7 @@ void ether_setup(struct net_device *dev)
 }
 ```
 
-`eth_broadcast_addr()`는 주소의 6바이트를 모두 `0xFF`로 채운다([`include/linux/etherdevice.h:250`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/linux/etherdevice.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n250))[^2].
+`eth_broadcast_addr()`는 주소의 6바이트를 모두 `0xFF`로 채운다([`include/linux/etherdevice.h:278`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/linux/etherdevice.h?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n278))[^2].
 
 <!-- source-ref id="eth_broadcast_addr" -->
 ```c
@@ -362,14 +362,12 @@ static inline void eth_broadcast_addr(u8 *addr)
 }
 ```
 
-수신 경로의 `eth_type_trans()`는 Ethernet 헤더를 꺼낸 뒤 `eth_skb_pkt_type()`을 호출한다([`net/ethernet/eth.c:165`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/net/ethernet/eth.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n165))[^2].
+수신 경로의 `eth_type_trans()`는 Ethernet 헤더를 꺼낸 뒤 `eth_skb_pkt_type()`을 호출한다([`net/ethernet/eth.c:163`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/net/ethernet/eth.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n163))[^2].
 
 <!-- source-ref id="eth_type_trans" -->
 ```c
 __be16 eth_type_trans(struct sk_buff *skb, struct net_device *dev)
 {
-	unsigned short _service_access_point;
-	const unsigned short *sap;
 	const struct ethhdr *eth;
 
 	skb->dev = dev;
@@ -379,7 +377,7 @@ __be16 eth_type_trans(struct sk_buff *skb, struct net_device *dev)
 	eth_skb_pkt_type(skb, dev); /* [!hl] */
 ```
 
-`eth_skb_pkt_type()`은 목적지 주소가 장치 주소와 다르고 I/G 비트가 1이면 그 주소를 `dev->broadcast`와 비교한다. 일치하면 `PACKET_BROADCAST`, 그 밖의 그룹 주소는 `PACKET_MULTICAST`로 분류한다([`include/linux/etherdevice.h:623`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/linux/etherdevice.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n623))[^2].
+`eth_skb_pkt_type()`은 목적지 주소가 장치 주소와 다르고 I/G 비트가 1이면 그 주소를 `dev->broadcast`와 비교한다. 일치하면 `PACKET_BROADCAST`, 그 밖의 그룹 주소는 `PACKET_MULTICAST`로 분류한다([`include/linux/etherdevice.h:651`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/linux/etherdevice.h?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n651))[^2].
 
 <!-- source-ref id="eth_skb_pkt_type" -->
 ```c
@@ -403,7 +401,7 @@ static inline void eth_skb_pkt_type(struct sk_buff *skb,
 
 #### IPv4 멀티캐스트 주소 매핑
 
-IPv4에서 `arp_mc_map()`은 Ethernet 장치의 멀티캐스트 주소를 매핑할 때 `ip_eth_mc_map()`을 호출한다([`net/ipv4/arp.c:187`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/net/ipv4/arp.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n187))[^2].
+IPv4에서 `arp_mc_map()`은 Ethernet 장치의 멀티캐스트 주소를 매핑할 때 `ip_eth_mc_map()`을 호출한다([`net/ipv4/arp.c:186`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/net/ipv4/arp.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n186))[^2].
 
 <!-- source-ref id="arp_mc_map" -->
 ```c
@@ -423,7 +421,7 @@ int arp_mc_map(__be32 addr, u8 *haddr, struct net_device *dev, int dir)
 }
 ```
 
-`ip_eth_mc_map()`은 앞 3바이트를 `01:00:5E`로 채우고 IPv4 주소의 하위 23비트를 붙인다. `addr & 0x7F`는 넷째 바이트에 들어갈 하위 7비트를 고른다([`include/net/ip.h:651`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/net/ip.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n651))[^2]. 표 2에서 본 마스크 `FF:FF:FF:80:00:00`은 값이 고정된 25비트의 위치를 나타낸다.
+`ip_eth_mc_map()`은 앞 3바이트를 `01:00:5E`로 채우고 IPv4 주소의 하위 23비트를 붙인다. `addr & 0x7F`는 넷째 바이트에 들어갈 하위 7비트를 고른다([`include/net/ip.h:637`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/net/ip.h?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n637))[^2]. 표 2에서 본 마스크 `FF:FF:FF:80:00:00`은 값이 고정된 25비트의 위치를 나타낸다.
 
 <!-- source-ref id="ip_eth_mc_map" -->
 ```c
@@ -443,7 +441,7 @@ static inline void ip_eth_mc_map(__be32 naddr, char *buf)
 
 #### IPv6 멀티캐스트 주소 매핑
 
-IPv6에서 `ndisc_mc_map()`은 Ethernet 장치의 멀티캐스트 주소를 매핑할 때 `ipv6_eth_mc_map()`을 호출한다([`net/ipv6/ndisc.c:287`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/net/ipv6/ndisc.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n287))[^2].
+IPv6에서 `ndisc_mc_map()`은 Ethernet 장치의 멀티캐스트 주소를 매핑할 때 `ipv6_eth_mc_map()`을 호출한다([`net/ipv6/ndisc.c:288`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/net/ipv6/ndisc.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n288))[^2].
 
 <!-- source-ref id="ndisc_mc_map" -->
 ```c
@@ -463,7 +461,7 @@ int ndisc_mc_map(const struct in6_addr *addr, char *buf, struct net_device *dev,
 }
 ```
 
-`ipv6_eth_mc_map()`은 앞 2바이트에 `33:33`을 쓰고 IPv6 주소의 마지막 4바이트를 복사한다([`include/net/if_inet6.h:222`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/net/if_inet6.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n222))[^2]. 표 2에서 본 마스크 `FF:FF:00:00:00:00`은 `33:33`에 해당하는 앞 16비트의 위치를 나타낸다.
+`ipv6_eth_mc_map()`은 앞 2바이트에 `33:33`을 쓰고 IPv6 주소의 마지막 4바이트를 복사한다([`include/net/if_inet6.h:222`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/net/if_inet6.h?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n222))[^2]. 표 2에서 본 마스크 `FF:FF:00:00:00:00`은 `33:33`에 해당하는 앞 16비트의 위치를 나타낸다.
 
 <!-- source-ref id="ipv6_eth_mc_map" -->
 ```c
@@ -484,7 +482,7 @@ static inline void ipv6_eth_mc_map(const struct in6_addr *addr, char *buf)
 
 ### Source MAC address
 
-Source MAC address는 6바이트로, 프레임을 보낸 장치의 MAC 주소이다. 주소의 형식은 Destination MAC address와 같지만, 표 1에서 보았다시피 I/G 비트가 0인 두 종류만 쓴다. 리눅스 커널의 브리지([`net/bridge/br_input.c:347`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/net/bridge/br_input.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n347), `br_handle_frame()`)는 Source MAC address가 그룹 주소이거나 모든 비트가 0인 프레임은 받지 않고 버린다[^2]. `br_handle_frame()`은 `is_valid_ether_addr()`로 Source MAC address를 검사하며, 해당 코드는 인용 18과 같다.
+Source MAC address는 6바이트로, 프레임을 보낸 장치의 MAC 주소이다. 주소의 형식은 Destination MAC address와 같지만, 표 1에서 보았다시피 I/G 비트가 0인 두 종류만 쓴다. 리눅스 커널의 브리지([`net/bridge/br_input.c:354`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/net/bridge/br_input.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n354), `br_handle_frame()`)는 Source MAC address가 그룹 주소이거나 모든 비트가 0인 프레임은 받지 않고 버린다[^2]. `br_handle_frame()`은 `is_valid_ether_addr()`로 Source MAC address를 검사하며, 해당 코드는 인용 18과 같다.
 
 <!-- source-ref id="br_handle_frame" -->
 ```c
@@ -512,17 +510,21 @@ VLAN 태그가 없는 프레임에서 EtherType은 2바이트로, 헤더 뒤의 
 
 IEEE 802.3은 이 필드를 Length/Type 필드라고 부르고[^16], MAC 의사코드에서는 길이나 타입을 담는 `lengthOrTypeField`로 둔다[^4]. 값이 1500(0x05DC) 이하이면 데이터 필드의 길이이고, 1536(0x0600) 이상이면 EtherType이다([RFC 9542 3절](https://www.rfc-editor.org/rfc/rfc9542.html#section-3))[^5]. 리눅스 커널도 인용 3에서 본 `ETH_P_802_3_MIN`(0x0600)을 경계로 두 경우를 나눈다.
 
-값이 길이이면 데이터 필드는 LLC(Logical Link Control) 헤더로 시작하고, 프로토콜은 그 안의 DSAP와 SSAP가 나타낸다. DSAP와 SSAP는 각각 받는 쪽과 보내는 쪽 프로토콜을 가리키는 8비트 식별자이고, 그 뒤에 1바이트나 2바이트의 Control 필드가 온다([RFC 9542 3절](https://www.rfc-editor.org/rfc/rfc9542.html#section-3); [`include/net/llc_pdu.h:18`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/net/llc_pdu.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n18), `LLC_PDU_LEN_I`, `LLC_PDU_LEN_U`)[^5][^2]. 리눅스 커널이 정의한 LLC 헤더 길이는 인용 19와 같다.
+값이 길이이면 데이터 필드는 LLC(Logical Link Control) 헤더로 시작하고, 프로토콜은 그 안의 DSAP와 SSAP가 나타낸다. DSAP와 SSAP는 각각 받는 쪽과 보내는 쪽 프로토콜을 가리키는 8비트 식별자이고, 그 뒤에 1바이트나 2바이트의 Control 필드가 온다([RFC 9542 3절](https://www.rfc-editor.org/rfc/rfc9542.html#section-3))[^5].
+
+리눅스 커널은 1바이트 Control 필드를 쓰는 비번호(Un-numbered) LLC PDU 헤더를 `struct llc_pdu_un`으로 정의한다([`include/net/llc_pdu.h:22`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/net/llc_pdu.h?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n22))[^2]. 해당 구조체 정의는 인용 19와 같다.
 
 <!-- source-ref id="llc_pdu" -->
 ```c
-/* Lengths of frame formats */
-#define LLC_PDU_LEN_I		4       /* header and 2 control bytes */ /* [!hl] */
-#define LLC_PDU_LEN_S		4
-#define LLC_PDU_LEN_U		3       /* header and 1 control byte */ /* [!hl] */
+/* Un-numbered PDU format (3 bytes in length) */
+struct llc_pdu_un { /* [!hl] */
+	u8 dsap; /* [!hl] */
+	u8 ssap; /* [!hl] */
+	u8 ctrl_1; /* [!hl] */
+} __packed;
 ```
 
-리눅스 커널의 `eth_type_trans()`([`net/ethernet/eth.c:155`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/net/ethernet/eth.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n155))는 길이로 해석되는 LLC 프레임을 `ETH_P_802_2`로 분류하고, 값이 EtherType이면 그 값을 그대로 프레임의 프로토콜 ID로 돌려준다[^2]. 잘 알려진 EtherType 값과 리눅스 커널 상수([`include/uapi/linux/if_ether.h:44`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/uapi/linux/if_ether.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n44), `ETH_P_*`)는 표 3과 같다[^17][^18][^2].
+리눅스 커널의 `eth_type_trans()`([`net/ethernet/eth.c:155`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/net/ethernet/eth.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n155))는 길이로 해석되는 LLC 프레임을 `ETH_P_802_2`로 분류하고, 값이 EtherType이면 그 값을 그대로 프레임의 프로토콜 ID로 돌려준다[^2]. 잘 알려진 EtherType 값과 리눅스 커널 상수([`include/uapi/linux/if_ether.h:44`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/uapi/linux/if_ether.h?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n44), `ETH_P_*`)는 표 3과 같다[^17][^18][^2].
 
 | EtherType | 프로토콜 | 정의 | 리눅스 커널 상수 |
 |---|---|---|---|
@@ -583,7 +585,7 @@ IEEE 802.3은 이 필드를 Length/Type 필드라고 부르고[^16], MAC 의사�
 
 #### VLAN 태그와 EtherType
 
-802.1Q는 Source MAC address와 기존 Length/Type 필드 사이에 4바이트 VLAN 태그를 넣는다([RFC 9542 3절](https://www.rfc-editor.org/rfc/rfc9542.html#section-3), [`include/linux/if_vlan.h:19`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/linux/if_vlan.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n19), `VLAN_HLEN`, `VLAN_ETH_HLEN`)[^5][^2]. 다이어그램 4는 같은 IPv4 데이터를 담은 프레임을 VLAN 태그 유무에 따라 비교한다. 바이트 오프셋은 Destination MAC address의 첫 바이트를 0으로 센 값이다. 두 MAC 주소는 두 형식 모두 오프셋 0~11에 있다. VLAN 태그가 오프셋 12~15에 들어가면 기존 EtherType의 시작점은 12에서 16으로, IPv4 데이터의 시작점은 14에서 18로 이동한다.
+802.1Q는 Source MAC address와 기존 Length/Type 필드 사이에 4바이트 VLAN 태그를 넣는다([RFC 9542 3절](https://www.rfc-editor.org/rfc/rfc9542.html#section-3), [`include/linux/if_vlan.h:19`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/linux/if_vlan.h?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n19), `VLAN_HLEN`, `VLAN_ETH_HLEN`)[^5][^2]. 다이어그램 4는 같은 IPv4 데이터를 담은 프레임을 VLAN 태그 유무에 따라 비교한다. 바이트 오프셋은 Destination MAC address의 첫 바이트를 0으로 센 값이다. 두 MAC 주소는 두 형식 모두 오프셋 0~11에 있다. VLAN 태그가 오프셋 12~15에 들어가면 기존 EtherType의 시작점은 12에서 16으로, IPv4 데이터의 시작점은 14에서 18로 이동한다.
 
 ```canvas
 {"label": "Untagged Ethernet and Ethernet with one 802.1Q C-tag, with byte offsets from the destination MAC. Both keep their MAC addresses in bytes 0-11. In the untagged frame IPv4 EtherType 0x0800 is at bytes 12-13 and IPv4 starts at 14. In the tagged frame TPID 0x8100 fills bytes 12-13, TCI 0xA064 fills bytes 14-15, the same EtherType is at bytes 16-17, and IPv4 starts at 18.",
@@ -612,7 +614,7 @@ IEEE 802.3은 이 필드를 Length/Type 필드라고 부르고[^16], MAC 의사�
 
 VLAN 태그 앞 2바이트는 TPID(Tag Protocol Identifier)이다. 오프셋 12의 값이 `0x8100`이면 C-TAG, `0x88A8`이면 S-TAG를 뜻한다[^18]. VLAN 태그가 하나일 때는 TPID 다음의 TCI 2바이트를 읽고, 오프셋 16에서 원래의 Length/Type을 읽는다. 다이어그램 4의 두 프레임에서 `0x0800`은 모두 IPv4를 가리킨다[^18]. 따라서 헤더 길이는 14바이트에서 18바이트로, FCS를 포함한 MAC 프레임의 표준 최대 길이는 1518바이트에서 1522바이트로 늘어난다[^7].
 
-TCI(Tag Control Information)는 우선순위를 나타내는 PCP(Priority Code Point) 3비트, DEI(Drop Eligible Indicator) 1비트, VLAN 번호를 나타내는 VID(VLAN Identifier) 12비트로 나뉜다([`include/linux/if_vlan.h:73`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/linux/if_vlan.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n73), `VLAN_PRIO_MASK`, `VLAN_CFI_MASK`, `VLAN_VID_MASK`)[^2]. 예시의 TCI `0xA064`에서는 PCP가 5, DEI가 0, VID가 100이다. VLAN 태그의 **비트** 배치는 다이어그램 5와 같다.
+TCI(Tag Control Information)는 우선순위를 나타내는 PCP(Priority Code Point) 3비트, DEI(Drop Eligible Indicator) 1비트, VLAN 번호를 나타내는 VID(VLAN Identifier) 12비트로 나뉜다([`include/linux/if_vlan.h:73`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/linux/if_vlan.h?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n73), `VLAN_PRIO_MASK`, `VLAN_CFI_MASK`, `VLAN_VID_MASK`)[^2]. 예시의 TCI `0xA064`에서는 PCP가 5, DEI가 0, VID가 100이다. VLAN 태그의 **비트** 배치는 다이어그램 5와 같다.
 
 ```memory-table
 {"label": "The 4-byte 802.1Q tag shown as two 16-bit words. The first word is the TPID (16 bits). The second word is the TCI, with PCP (3 bits) in bits 15-13, DEI (1 bit) in bit 12 and VID (12 bits) in bits 11-0.", "unit": "bit", "cols": 16, "order": "desc", "fields": [["TPID (16 bits)", 16], ["VID (12 bits)", 12, "purple"], ["DEI", 1, "purple"], ["PCP (3 bits)", 3, "purple"]]}
@@ -747,7 +749,7 @@ IEEE RA는 MA-M과 MA-S에 쓰는 24비트 OUI를 자신이 보유해 일반 조
 
 #### 장치 MAC 주소의 유효성 검사
 
-Ethernet 장치에 개별 주소를 설정할 때는 I/G 비트가 0이어야 한다. 장치의 주소를 바꾸는 `eth_prepare_mac_addr_change()`는 `is_valid_ether_addr()`로 새 주소를 검사하고 유효하지 않으면 `-EADDRNOTAVAIL`을 돌려준다([`net/ethernet/eth.c:272`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/net/ethernet/eth.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n272))[^2].
+Ethernet 장치에 개별 주소를 설정할 때는 I/G 비트가 0이어야 한다. 장치의 주소를 바꾸는 `eth_prepare_mac_addr_change()`는 `is_valid_ether_addr()`로 새 주소를 검사하고 유효하지 않으면 `-EADDRNOTAVAIL`을 돌려준다([`net/ethernet/eth.c:258`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/net/ethernet/eth.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n258))[^2].
 
 <!-- source-ref id="eth_prepare_mac_addr_change" -->
 ```c
@@ -763,7 +765,7 @@ int eth_prepare_mac_addr_change(struct net_device *dev, void *p)
 }
 ```
 
-`is_valid_ether_addr()`는 브로드캐스트를 포함한 그룹 주소와 모든 비트가 0인 주소를 걸러 낸다([`include/linux/etherdevice.h:205`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/linux/etherdevice.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n205))[^2].
+`is_valid_ether_addr()`는 브로드캐스트를 포함한 그룹 주소와 모든 비트가 0인 주소를 걸러 낸다([`include/linux/etherdevice.h:233`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/linux/etherdevice.h?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n233))[^2].
 
 <!-- source-ref id="is_valid_ether_addr" -->
 ```c
@@ -777,7 +779,7 @@ static inline bool is_valid_ether_addr(const u8 *addr)
 
 #### veth의 로컬 주소 할당
 
-U/L 비트가 1인 로컬 주소는 전역에서 유일하지 않으며, 쓰이는 범위 안에서 겹치지 않게 하는 일은 네트워크 관리자의 몫이다[^12]. 리눅스 커널의 veth처럼 소프트웨어로 만든 가상 Ethernet 장치에는 제조사가 기록한 주소가 없다. 그래서 주소를 지정하지 않고 veth 쌍을 만들면, veth 드라이버는 `eth_hw_addr_random()`으로 두 장치에 로컬 개별 주소를 무작위로 할당한다([`drivers/net/veth.c:1865`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/drivers/net/veth.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n1865), [`drivers/net/veth.c:1894`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/drivers/net/veth.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n1894), `veth_newlink()`)[^2].
+U/L 비트가 1인 로컬 주소는 전역에서 유일하지 않으며, 쓰이는 범위 안에서 겹치지 않게 하는 일은 네트워크 관리자의 몫이다[^12]. 리눅스 커널의 veth처럼 소프트웨어로 만든 가상 Ethernet 장치에는 제조사가 기록한 주소가 없다. 그래서 주소를 지정하지 않고 veth 쌍을 만들면, veth 드라이버는 `eth_hw_addr_random()`으로 두 장치에 로컬 개별 주소를 무작위로 할당한다([`drivers/net/veth.c:1886`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/drivers/net/veth.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n1886), [`drivers/net/veth.c:1915`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/drivers/net/veth.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n1915), `veth_newlink()`)[^2].
 
 <!-- source-ref id="veth_newlink" -->
 ```c
@@ -800,7 +802,7 @@ static int veth_newlink(struct net_device *dev,
 		eth_hw_addr_random(dev); /* [!hl] */
 ```
 
-`eth_hw_addr_random()`([`include/linux/etherdevice.h:275`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/linux/etherdevice.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n275))은 `eth_random_addr()`가 만든 주소를 장치에 넣는다[^2]. `eth_random_addr()`([`include/linux/etherdevice.h:237`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/include/linux/etherdevice.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n237))는 리눅스 커널이 MAC 주소를 무작위로 만드는 함수이다[^2]. 이 함수는 난수 6바이트를 만든 뒤 I/G 비트를 0으로, U/L 비트를 1로 바꾼다.
+`eth_hw_addr_random()`([`include/linux/etherdevice.h:303`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/linux/etherdevice.h?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n303))은 `eth_random_addr()`가 만든 주소를 장치에 넣는다[^2]. `eth_random_addr()`([`include/linux/etherdevice.h:265`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/include/linux/etherdevice.h?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n265))는 리눅스 커널이 MAC 주소를 무작위로 만드는 함수이다[^2]. 이 함수는 난수 6바이트를 만든 뒤 I/G 비트를 0으로, U/L 비트를 1로 바꾼다.
 
 <!-- source-ref id="eth_random_addr" -->
 ```c
@@ -1126,7 +1128,7 @@ ICMP 예시와 달라진 것은 IPv4의 Protocol 값과 그 안의 계층뿐이�
 
 ### 리눅스 커널의 수신 FCS 처리
 
-수신 프레임 끝의 FCS 4바이트까지 캡처하려면, 해당 기능을 지원하는 인터페이스에서 관리자가 `rx-fcs`를 켠다. 예를 들어 인터페이스 이름이 `eth0`이면 `ethtool -K eth0 rx-fcs on`을 실행한다. 리눅스 커널은 `rx-fcs`를 `NETIF_F_RXFCS`로 다룬다([`net/ethtool/common.c:63`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/net/ethtool/common.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n63))[^2]. `rx-fcs`의 ethtool 이름과 커널 상수는 인용 26과 같다.
+수신 프레임 끝의 FCS 4바이트까지 캡처하려면, 해당 기능을 지원하는 인터페이스에서 관리자가 `rx-fcs`를 켠다. 예를 들어 인터페이스 이름이 `eth0`이면 `ethtool -K eth0 rx-fcs on`을 실행한다. 리눅스 커널은 `rx-fcs`를 `NETIF_F_RXFCS`로 다룬다([`net/ethtool/common.c:66`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/net/ethtool/common.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n66))[^2]. `rx-fcs`의 ethtool 이름과 커널 상수는 인용 26과 같다.
 
 <!-- source-ref id="netdev_features_strings" -->
 ```c
@@ -1142,7 +1144,7 @@ const char netdev_features_strings[NETDEV_FEATURE_COUNT][ETH_GSTRING_LEN] = {
 	[NETIF_F_RXALL_BIT] =            "rx-all", /* [!hl] */
 ```
 
-이 기능이 꺼져 있으면 수신 데이터에서 FCS가 빠지고, 켜져 있으면 프레임 뒤에 FCS가 남는다([`Documentation/networking/netdev-features.rst:149`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/Documentation/networking/netdev-features.rst?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n149))[^2]. FCS 오류가 있는 프레임까지 받으려면 그 기능을 지원하는 장치에서 별도로 `rx-all`(`NETIF_F_RXALL`)을 켠다([`Documentation/networking/netdev-features.rst:155`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/Documentation/networking/netdev-features.rst?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n155))[^2]. 커널 문서의 두 기능 설명은 인용 27과 같다.
+이 기능이 꺼져 있으면 수신 데이터에서 FCS가 빠지고, 켜져 있으면 프레임 뒤에 FCS가 남는다([`Documentation/networking/netdev-features.rst:170`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/Documentation/networking/netdev-features.rst?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n170))[^2]. FCS 오류가 있는 프레임까지 받으려면 그 기능을 지원하는 장치에서 별도로 `rx-all`(`NETIF_F_RXALL`)을 켠다([`Documentation/networking/netdev-features.rst:176`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/Documentation/networking/netdev-features.rst?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n176))[^2]. 커널 문서의 두 기능 설명은 인용 27과 같다.
 
 <!-- source-ref id="netdev_features_rst" -->
 ```text
@@ -1162,7 +1164,7 @@ PROMISC mode.
 
 #### Intel ice 드라이버의 수신 설정 변경
 
-Intel ice 드라이버를 쓰는 최신 Intel E800 계열 NIC에서 `rx-fcs`를 켜면, 드라이버의 `ice_set_features()`가 `ice_vsi_cfg_crc_strip()`을 호출해 해당 인터페이스의 모든 수신 ring에 `ICE_RX_FLAGS_CRC_STRIP_DIS`를 설정한다. 이 플래그는 수신 프레임의 FCS를 보존하라는 뜻이다. 인터페이스가 동작 중이면 드라이버는 `ice_down_up()`으로 송수신 큐를 멈췄다가 다시 설정해 새 플래그를 적용한다([`drivers/net/ethernet/intel/ice/ice_main.c:6544`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/drivers/net/ethernet/intel/ice/ice_main.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n6544), [`drivers/net/ethernet/intel/ice/ice_lib.c:1482`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/drivers/net/ethernet/intel/ice/ice_lib.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n1482), [`drivers/net/ethernet/intel/ice/ice_main.c:7332`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/drivers/net/ethernet/intel/ice/ice_main.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n7332))[^2]. 인용 28에서 볼 수 있듯이 VLAN 태그 제거가 켜져 있으면 드라이버는 `rx-fcs` 활성화 요청을 거절한다.
+Intel ice 드라이버를 쓰는 최신 Intel E800 계열 NIC에서 `rx-fcs`를 켜면, 드라이버의 `ice_set_features()`가 `ice_vsi_cfg_crc_strip()`을 호출해 해당 인터페이스의 모든 수신 ring에 `ICE_RX_FLAGS_CRC_STRIP_DIS`를 설정한다. 이 플래그는 수신 프레임의 FCS를 보존하라는 뜻이다. 인터페이스가 동작 중이면 드라이버는 `ice_down_up()`으로 송수신 큐를 멈췄다가 다시 설정해 새 플래그를 적용한다([`drivers/net/ethernet/intel/ice/ice_main.c:6487`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/drivers/net/ethernet/intel/ice/ice_main.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n6487), [`drivers/net/ethernet/intel/ice/ice_lib.c:1579`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/drivers/net/ethernet/intel/ice/ice_lib.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n1579), [`drivers/net/ethernet/intel/ice/ice_main.c:7334`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/drivers/net/ethernet/intel/ice/ice_main.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n7334))[^2]. 인용 28에서 볼 수 있듯이 VLAN 태그 제거가 켜져 있으면 드라이버는 `rx-fcs` 활성화 요청을 거절한다.
 
 <!-- source-ref id="ice_set_features" -->
 ```c
@@ -1235,7 +1237,7 @@ int ice_down_up(struct ice_vsi *vsi)
 }
 ```
 
-수신 큐를 준비할 때 `ice_setup_rx_ctx()`는 드라이버의 플래그를 NIC이 읽는 설정값 `crcstrip`으로 바꾼다. `crcstrip`이 **1이면 FCS를 제거하고, 0이면 FCS를 보존한다.** 따라서 `ICE_RX_FLAGS_CRC_STRIP_DIS`가 설정돼 있으면 `crcstrip`에 0을 넣는다. 인용 31에서 `ice_write_rxq_ctx()`에 넘기는 `rlan_ctx`는 이 값을 포함한 수신 큐 설정이다([`drivers/net/ethernet/intel/ice/ice_base.c:510`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/drivers/net/ethernet/intel/ice/ice_base.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n510), [`drivers/net/ethernet/intel/ice/ice_base.c:569`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/drivers/net/ethernet/intel/ice/ice_base.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n569))[^2].
+수신 큐를 준비할 때 `ice_setup_rx_ctx()`는 드라이버의 플래그를 NIC이 읽는 설정값 `crcstrip`으로 바꾼다. `crcstrip`이 **1이면 FCS를 제거하고, 0이면 FCS를 보존한다.** 따라서 `ICE_RX_FLAGS_CRC_STRIP_DIS`가 설정돼 있으면 `crcstrip`에 0을 넣는다. 인용 31에서 `ice_write_rxq_ctx()`에 넘기는 `rlan_ctx`는 이 값을 포함한 수신 큐 설정이다([`drivers/net/ethernet/intel/ice/ice_base.c:510`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/drivers/net/ethernet/intel/ice/ice_base.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n510), [`drivers/net/ethernet/intel/ice/ice_base.c:590`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/drivers/net/ethernet/intel/ice/ice_base.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n590))[^2].
 
 <!-- source-ref id="ice_setup_rx_ctx" -->
 ```c
@@ -1255,9 +1257,9 @@ static int ice_setup_rx_ctx(struct ice_rx_ring *ring)
 	err = ice_write_rxq_ctx(hw, &rlan_ctx, pf_q); /* [!hl] */
 ```
 
-인용 32의 `QRX_CONTEXT`는 **NIC 내부의 하드웨어 설정 레지스터**이다. Intel E800은 수신 큐마다 여러 개의 32비트 레지스터에 설정을 보관한다. 드라이버는 NIC의 PCIe 레지스터 영역을 CPU가 접근할 수 있는 주소에 매핑한다. 이런 접근 방식이 MMIO(Memory-Mapped I/O)이다. `ice_write_rxq_ctx()`가 큐 설정을 하드웨어 형식으로 묶으면, `ice_copy_rxq_ctx_to_hw()`는 `wr32()`를 호출해 그 설정을 NIC에 32비트씩 쓴다([`drivers/net/ethernet/intel/ice/ice_main.c:5257`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/drivers/net/ethernet/intel/ice/ice_main.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n5257), [`drivers/net/ethernet/intel/ice/ice_osdep.h:22`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/drivers/net/ethernet/intel/ice/ice_osdep.h?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n22), [`drivers/net/ethernet/intel/ice/ice_common.c:1393`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/drivers/net/ethernet/intel/ice/ice_common.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n1393))[^2].
+인용 32의 `QRX_CONTEXT`는 **NIC 내부의 하드웨어 설정 레지스터**이다. Intel E800은 수신 큐마다 여러 개의 32비트 레지스터에 설정을 보관한다. 드라이버는 NIC의 PCIe 레지스터 영역을 CPU가 접근할 수 있는 주소에 매핑한다. 이런 접근 방식이 MMIO(Memory-Mapped I/O)이다. `ice_write_rxq_ctx()`가 큐 설정을 하드웨어 형식으로 묶으면, `ice_copy_rxq_ctx_to_hw()`는 `wr32()`를 호출해 그 설정을 NIC에 32비트씩 쓴다([`drivers/net/ethernet/intel/ice/ice_main.c:5200`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/drivers/net/ethernet/intel/ice/ice_main.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n5200), [`drivers/net/ethernet/intel/ice/ice_osdep.h:22`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/drivers/net/ethernet/intel/ice/ice_osdep.h?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n22), [`drivers/net/ethernet/intel/ice/ice_common.c:1353`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/drivers/net/ethernet/intel/ice/ice_common.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n1353))[^2].
 
-`ICE_CTX_STORE(..., crcstrip, 1, 117)`은 **Intel E800의 수신 큐 설정 형식**에서 FCS 제거 스위치가 어디에 놓이는지 알려 준다. `1`은 스위치가 차지하는 비트 수이고, `117`은 설정 묶음 전체에서 0부터 센 비트 번호이다. 117은 $32 \times 3 + 21$이므로, 인용 32의 반복문에서 `i = 3`일 때 쓰는 **네 번째 32비트 레지스터의 21번 비트**(최하위 비트가 0번)에 해당한다. 드라이버는 그 자리에 FCS를 제거하려면 1을, 보존하려면 0을 쓴다([`drivers/net/ethernet/intel/ice/ice_common.c:1433`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/drivers/net/ethernet/intel/ice/ice_common.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n1433), [`drivers/net/ethernet/intel/ice/ice_common.c:1455`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/drivers/net/ethernet/intel/ice/ice_common.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n1455))[^2].
+`ICE_CTX_STORE(..., crcstrip, 1, 117)`은 **Intel E800의 수신 큐 설정 형식**에서 FCS 제거 스위치가 어디에 놓이는지 알려 준다. `1`은 스위치가 차지하는 비트 수이고, `117`은 설정 묶음 전체에서 0부터 센 비트 번호이다. 117은 $32 \times 3 + 21$이므로, 인용 32의 반복문에서 `i = 3`일 때 쓰는 **네 번째 32비트 레지스터의 21번 비트**(최하위 비트가 0번)에 해당한다. 드라이버는 그 자리에 FCS를 제거하려면 1을, 보존하려면 0을 쓴다([`drivers/net/ethernet/intel/ice/ice_common.c:1393`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/drivers/net/ethernet/intel/ice/ice_common.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n1393), [`drivers/net/ethernet/intel/ice/ice_common.c:1415`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/drivers/net/ethernet/intel/ice/ice_common.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n1415))[^2].
 
 <!-- source-ref id="ice_write_rxq_ctx" -->
 ```c
@@ -1344,7 +1346,7 @@ ice_probe(struct pci_dev *pdev, const struct pci_device_id __always_unused *ent)
 
 설정을 마친 뒤 상대 장치가 Ethernet 프레임을 보내면, **로컬 NIC는 수신한 프레임을 호스트 메모리의 수신 버퍼에 쓴다.** 이때 NIC은 해당 큐의 `crcstrip` 값에 따라 FCS를 제외하거나 포함하고, 버퍼에 쓴 데이터의 길이를 수신 디스크립터에 기록한다. 예를 들어 정상적인 64바이트 Ethernet 프레임을 받으면 FCS 제거 설정에서는 60바이트, FCS 보존 설정에서는 64바이트가 수신 버퍼에 들어간다[^2].
 
-이어서 드라이버의 `ice_clean_rx_irq()`가 수신 완료 디스크립터를 읽는다. 드라이버는 정상 수신 데이터의 길이를 디스크립터의 `pkt_len`에서 꺼내 버퍼를 처리한다. 일반 수신 경로에서는 그 데이터로 `sk_buff`를 만들어 커널 네트워크 스택에 올린다. 이 과정에서 드라이버는 FCS 4바이트를 따로 빼지 않는다. 인용 35에서 길이를 읽는 줄과 패킷을 스택에 넘기는 줄을 볼 수 있다([`drivers/net/ethernet/intel/ice/ice_txrx.c:948`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/drivers/net/ethernet/intel/ice/ice_txrx.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n948), [`drivers/net/ethernet/intel/ice/ice_txrx.c:960`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/drivers/net/ethernet/intel/ice/ice_txrx.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n960), [`drivers/net/ethernet/intel/ice/ice_txrx.c:1012`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/drivers/net/ethernet/intel/ice/ice_txrx.c?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n1012))[^2].
+이어서 드라이버의 `ice_clean_rx_irq()`가 수신 완료 디스크립터를 읽는다. 드라이버는 정상 수신 데이터의 길이를 디스크립터의 `pkt_len`에서 꺼내 버퍼를 처리한다. 일반 수신 경로에서는 그 데이터로 `sk_buff`를 만들어 커널 네트워크 스택에 올린다. 이 과정에서 드라이버는 FCS 4바이트를 따로 빼지 않는다. 인용 35에서 길이를 읽는 줄과 패킷을 스택에 넘기는 줄을 볼 수 있다([`drivers/net/ethernet/intel/ice/ice_txrx.c:984`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/drivers/net/ethernet/intel/ice/ice_txrx.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n984), [`drivers/net/ethernet/intel/ice/ice_txrx.c:1014`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/drivers/net/ethernet/intel/ice/ice_txrx.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n1014), [`drivers/net/ethernet/intel/ice/ice_txrx.c:1064`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/drivers/net/ethernet/intel/ice/ice_txrx.c?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n1064))[^2].
 
 <!-- source-ref id="ice_clean_rx_irq" -->
 ```c
@@ -1370,10 +1372,7 @@ static int ice_clean_rx_irq(struct ice_rx_ring *rx_ring, int budget)
 
 		size = le16_to_cpu(rx_desc->wb.pkt_len) & /* [!hl] */
 			ICE_RX_FLX_DESC_PKT_LEN_M;
-
-		stat_err_bits = BIT(ICE_RX_FLEX_DESC_STATUS0_RXE_S);
-		if (unlikely(ice_test_staterr(rx_desc->wb.status_error0,
-					      stat_err_bits)))
+		if (unlikely(rxe))
 			size = 0;
 
 		/* retrieve a buffer from the ring */
@@ -1484,7 +1483,7 @@ PHY의 PCS(Physical Coding Sublayer)는 이 제어 문자와 바이트를 64b/66
 
 400GBASE-DR4도 광 레인마다 같은 속도의 PAM4를 쓰며, 광 레인 네 개를 병렬로 써서 400 Gb/s를 낸다. 같은 100 Gb/s 링크라도 100GBASE-SR4의 광 신호는 방식이 다르다. SR4는 광 레인 네 개에 각각 광 세기 두 단계의 NRZ 신호를 25.78125 GBd로 보낸다([IEEE 802.3 연구반 비교표 5쪽](https://www.ieee802.org/3/B10K/public/17_09/ghiasi_b10k_01_0917.pdf#page=5))[^38].
 
-반면 휴대폰이 주로 쓰는 Wi-Fi는 꼬임쌍선, 광섬유 같은 유선 매체를 다루는 802.3의 물리 계층이 아니므로 이 값과 관계가 없다[^1]. 다만 모든 Ethernet 규격과 장비에서 preamble과 SFD가 항상 이 값으로만 구성되는 것은 아니다([`Documentation/networking/phy.rst:311`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/Documentation/networking/phy.rst?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18#n311), `PHY_INTERFACE_MODE_QUSGMII`)[^2][^4]. 예를 들어 Cisco QUSGMII 모드는 7바이트 preamble 자리에 포트 번호 등을 담은 PCH(Packet Control Header)를 넣으며, 리눅스 커널 문서의 설명은 인용 36과 같다.
+반면 휴대폰이 주로 쓰는 Wi-Fi는 꼬임쌍선, 광섬유 같은 유선 매체를 다루는 802.3의 물리 계층이 아니므로 이 값과 관계가 없다[^1]. 다만 모든 Ethernet 규격과 장비에서 preamble과 SFD가 항상 이 값으로만 구성되는 것은 아니다([`Documentation/networking/phy.rst:311`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/Documentation/networking/phy.rst?id=6320ee84a35854bb5d2af67975857ffad33b4b23#n311), `PHY_INTERFACE_MODE_QUSGMII`)[^2][^4]. 예를 들어 Cisco QUSGMII 모드는 7바이트 preamble 자리에 포트 번호 등을 담은 PCH(Packet Control Header)를 넣으며, 리눅스 커널 문서의 설명은 인용 36과 같다.
 
 <!-- source-ref id="phy_rst" -->
 ```text
@@ -1501,7 +1500,7 @@ PHY의 PCS(Physical Coding Sublayer)는 이 제어 문자와 바이트를 64b/66
 ## References
 
 [^1]: IEEE, "[IEEE Standard for Ethernet](https://doi.org/10.1109/IEEESTD.2022.9844436)," IEEE Std 802.3-2022.
-[^2]: Linux v6.18.60, commit `f45ed76d6791cf72ff1265ee93511175bbbc2f18`, [`stable/linux.git`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/?id=f45ed76d6791cf72ff1265ee93511175bbbc2f18).
+[^2]: Linux v7.4-rc7 mainline, commit `6320ee84a35854bb5d2af67975857ffad33b4b23`, [`torvalds/linux.git`](https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/tree/?id=6320ee84a35854bb5d2af67975857ffad33b4b23).
 [^3]: S. Muller, "[802.3 Revision Request 1067](https://www.ieee802.org/3/maint/requests/maint_1067.pdf)," IEEE 802.3 Working Group, Sep. 2000.
 [^4]: IEEE 802.3z Task Force, "[P802.3z/D0, Clause 4 MAC pseudocode (4.2.7–4.2.9)](https://www.ieee802.org/3/z/public/presentations/nov1996/MMbstpas.pdf)," Nov. 1996.
 [^5]: D. Eastlake 3rd, J. Abley, and Y. Li, "[IANA Considerations and IETF Protocol and Documentation Usage for IEEE 802 Parameters](https://www.rfc-editor.org/rfc/rfc9542)," RFC 9542, 2024.
@@ -1509,8 +1508,8 @@ PHY의 PCS(Physical Coding Sublayer)는 이 제어 문자와 바이트를 64b/66
 [^7]: IEEE Standards Association, "[IEEE Standards Interpretation for IEEE Std 802.1D-1999, IEEE Std 802.1Q-1998 and IEEE Std 802.3, 2000 Edition](https://standards.ieee.org/wp-content/uploads/import/documents/interpretations/802.1D_802.1Q_802.3_interp.pdf)," Jul. 2002.
 [^8]: C. Hornig, "[A Standard for the Transmission of IP Datagrams over Ethernet Networks](https://www.rfc-editor.org/rfc/rfc894)," RFC 894, 1984.
 [^9]: R. Braden, D. Borman, and C. Partridge, "[Computing the Internet Checksum](https://www.rfc-editor.org/rfc/rfc1071)," RFC 1071, 1988.
-[^10]: GNU C Library 2.44, commit `c3a3a9808ad3ab4a3336836833f83288b672ccbf`, [`sysdeps/unix/sysv/linux/net/ethernet.h`](https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/unix/sysv/linux/net/ethernet.h;hb=c3a3a9808ad3ab4a3336836833f83288b672ccbf).
-[^11]: Linux man-pages 6.20, commit `1bffe43b9ff4a4d8f73d33f6bd24743f4c1254d6`, [`man-pages.git`](https://git.kernel.org/pub/scm/docs/man-pages/man-pages.git/tree/?id=1bffe43b9ff4a4d8f73d33f6bd24743f4c1254d6).
+[^10]: GNU C Library `master` (2.44.9000), commit `fb7db2037eaa94dca387afc38781f5782e86a78e`, [`sysdeps/unix/sysv/linux/net/ethernet.h`](https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/unix/sysv/linux/net/ethernet.h;hb=fb7db2037eaa94dca387afc38781f5782e86a78e).
+[^11]: Linux man-pages `master`, commit `b0c8985c20dbc77884e4d01378a3ba2311c0280b`, [`man-pages.git`](https://git.kernel.org/pub/scm/docs/man-pages/man-pages.git/tree/?id=b0c8985c20dbc77884e4d01378a3ba2311c0280b).
 [^12]: IEEE Registration Authority, "[Guidelines for Use of Extended Unique Identifier (EUI), Organizationally Unique Identifier (OUI), and Company ID (CID)](https://standards.ieee.org/wp-content/uploads/import/documents/tutorials/eui.pdf)," 2017.
 [^13]: D. C. Plummer, "[An Ethernet Address Resolution Protocol](https://www.rfc-editor.org/rfc/rfc826)," RFC 826, 1982.
 [^14]: S. Deering, "[Host Extensions for IP Multicasting](https://www.rfc-editor.org/rfc/rfc1112)," RFC 1112, 1989.

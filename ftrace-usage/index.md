@@ -109,7 +109,9 @@ ftrace를 file I/O로 켜고 끄는 데 자주 쓰는 옵션은 다음과 같다
 
 ftrace와 tracepoint를 동일한 개념이라고 생각하는 경우가 많으나, 엄밀하게는 다른 개념이다. tracepoint에 ftrace를 attach할 수도, eBPF를 attach할 수도 있다.
 
-중요한 점은, ftrace는 '이벤트'를 추적하는 기능과 '함수'를 추적하는 기능 두 가지를 제공한다는 사실이다. 일반적으로 이벤트는 하나의 커널 함수에 1:1 대응되어 정의되어 있다. 이때 "유일한 커널 함수의 코드 내부에 이벤트를 삽입하는 것이라면 왜 굳이 함수 추적과 이벤트 추적을 구분하는가?"라는 의문이 들 수 있다. 답은 함수의 크기에 있다. 커널 함수는 적게는 수십 줄에서 많게는 수천 줄을 차지하는 경우도 흔하며, 따라서 함수의 시작 직전과 그 함수 내부에서 실제로 이벤트가 일어나는 지점 사이의 거리가 큰 경우도 많다. 이벤트에 추적을 걸어두면 바로 그 지점을 타깃팅해 더 정교한 추적이 가능하다.
+중요한 점은, ftrace가 '이벤트'를 추적하는 기능과 '함수'를 추적하는 기능 두 가지를 모두 제공한다는 사실이다. 대체로 tracepoint 이벤트는 특정 커널 함수 내부의 한 지점에 정의되어 호출된다.
+
+이때 "특정 커널 함수의 코드 내부에 이벤트를 삽입하는 것이라면 왜 굳이 함수 추적과 이벤트 추적을 구분하는가?"라는 의문이 들 수 있다. 답은 함수의 크기에 있다. 커널 함수는 적게는 수십 줄에서 많게는 수천 줄을 차지하는 경우도 흔하며, 따라서 함수의 시작 직전과 그 함수 내부에서 실제로 이벤트가 일어나는 지점 사이의 거리가 큰 경우도 많다. 이벤트에 추적을 걸어 두면 바로 그 지점을 타깃팅해 더 정교한 추적이 가능하다.
 
 ## 커널에 ftrace 활성화하기
 
@@ -147,8 +149,8 @@ Kernel hacking 메뉴 하위에 `Tracers` 항목이 보인다. 이 항목 자체
     - `arch/<arch>/configs/`: 아키텍처별 baseline + 그 아키텍처용 fragment가 모여 있다.
         - `arch/x86/configs/`: baseline `i386_defconfig`, `x86_64_defconfig`, fragment `hardening.config`, `tiny.config`, `xen.config`.
         - `arch/arm64/configs/`: baseline `defconfig`, fragment `hardening.config`, `virt.config`.
-        - `arch/riscv/configs/`: baseline `defconfig`와 nommu 타깃용 `nommu_virt_defconfig`, `nommu_k210_defconfig`, `nommu_k210_sdcard_defconfig`, fragment `32-bit.config`, `64-bit.config`.
-    - `kernel/configs/*.config`: arch 독립적인 목적별 fragment. v6.18에는 `debug.config`, `hardening.config`, `kvm_guest.config`, `nopm.config`, `rust.config`, `tiny.config`, `tiny-base.config`, `x86_debug.config`, `xen.config`가 들어 있다.
+        - `arch/riscv/configs/`: baseline `defconfig`와 nommu 타깃용 `nommu_virt_defconfig`, `nommu_k210_defconfig`, `nommu_k210_sdcard_defconfig`, fragment `32-bit.config`, `64-bit.config`, `hardening.config`.
+    - `kernel/configs/*.config`: arch 독립적인 목적별 fragment. v7.4-rc7 메인라인 기준 `debug.config`, `hardening.config`, `kvm_guest.config`, `nopm.config`, `rust.config`, `tiny.config`, `tiny-base.config`, `x86_debug.config`, `xen.config`가 들어 있다.
     - `include/config/auto.conf`: 빌드 시점에 `.config`에서 자동 파생되는 파일. 사용자가 직접 만질 일은 없지만 최상위 Makefile이 실제로 `include`하는 변환 결과물이다.
 
     baseline의 파일명 규칙은 아키텍처마다 다르다. x86은 `<variant>_defconfig`식으로 여러 개를 두고, arm64는 `defconfig` 하나만 둔다. `make x86_64_defconfig` (x86)나 `make defconfig` (arm64, 또는 `ARCH=arm64` 환경) 같은 명령이 이 중 하나를 `.config`로 복사하며, `kernel/configs/*.config`의 fragment들은 `scripts/kconfig/merge_config.sh`로 기존 `.config` 위에 합쳐 넣는다. 즉 `CONFIG_X=y` 형식이 등장하는 파일의 출처는 `.config`, `arch/<arch>/configs/`, `kernel/configs/*.config`, `include/config/auto.conf`의 네 곳이다.
@@ -241,10 +243,10 @@ Makefile의 `obj-$(CONFIG_FOO)` 라인에서 `$(CONFIG_FOO)`는 변수 참조이
     <!-- caption kind="citation" -->
     ```makefile
     # SPDX-License-Identifier: GPL-2.0
-    VERSION = 6
-    PATCHLEVEL = 18
-    SUBLEVEL = 58
-    EXTRAVERSION =
+    VERSION = 7
+    PATCHLEVEL = 4
+    SUBLEVEL = 0
+    EXTRAVERSION = -rc7
     NAME = Baby Opossum Posse
     ```
 
@@ -265,6 +267,8 @@ obj-$(CONFIG_TRACING) += trace_output.o
 obj-$(CONFIG_TRACING) += trace_seq.o
 obj-$(CONFIG_TRACING) += trace_stat.o
 obj-$(CONFIG_TRACING) += trace_printk.o
+obj-$(CONFIG_TRACING) += trace_pid.o
+obj-$(CONFIG_TRACER_SNAPSHOT) += trace_snapshot.o
 obj-$(CONFIG_TRACING) += 	pid_list.o
 obj-$(CONFIG_TRACING_MAP) += tracing_map.o
 obj-$(CONFIG_PREEMPTIRQ_DELAY_TEST) += preemptirq_delay_test.o
@@ -290,6 +294,7 @@ obj-$(CONFIG_EVENT_TRACING) += blktrace.o
 endif
 obj-$(CONFIG_EVENT_TRACING) += trace_events.o
 obj-$(CONFIG_EVENT_TRACING) += trace_export.o
+obj-$(CONFIG_EVENT_TRACING_TEST) += trace_events_test.o
 obj-$(CONFIG_FTRACE_SYSCALLS) += trace_syscalls.o
 ifeq ($(CONFIG_PERF_EVENTS),y)
 obj-$(CONFIG_EVENT_TRACING) += trace_event_perf.o
@@ -313,7 +318,7 @@ obj-$(CONFIG_KGDB_KDB) += trace_kdb.o
 endif
 obj-$(CONFIG_DYNAMIC_EVENTS) += trace_dynevent.o
 obj-$(CONFIG_PROBE_EVENTS) += trace_probe.o
-obj-$(CONFIG_PROBE_EVENTS_BTF_ARGS) += trace_btf.o
+obj-$(CONFIG_DEBUG_INFO_BTF) += trace_btf.o
 obj-$(CONFIG_UPROBE_EVENTS) += trace_uprobe.o
 obj-$(CONFIG_BOOTTIME_TRACING) += trace_boot.o
 obj-$(CONFIG_FTRACE_RECORD_RECURSION) += trace_recursion_record.o
@@ -323,6 +328,12 @@ obj-$(CONFIG_FPROBE_EVENTS) += trace_fprobe.o
 
 obj-$(CONFIG_TRACEPOINT_BENCHMARK) += trace_benchmark.o
 obj-$(CONFIG_RV) += rv/
+
+obj-$(CONFIG_TRACE_REMOTE) += trace_remote.o
+obj-$(CONFIG_SIMPLE_RING_BUFFER) += simple_ring_buffer.o
+obj-$(CONFIG_TRACE_REMOTE_TEST) += remote_test.o
+
+# ...
 
 libftrace-y := ftrace.o
 ```
@@ -479,7 +490,9 @@ echo 'ksys_*'       >> /sys/kernel/tracing/set_ftrace_filter
 
 대상 패턴이 하나뿐이라면 `>` 한 번으로 충분하므로 `>>`는 어디까지나 필요할 때만 쓰는 선택지이다.
 
-처음부터 `>` 없이 `>>`만 사용해도 기술적으로는 같은 결과를 만들 수 있다. 빈 상태의 파일에 `>>`로 append한 결과는 한 줄을 새로 쓴 것과 동일하기 때문이다. 그러나 이 방식은 **`set_ftrace_filter`의 직전 상태가 빈 상태였다는 암묵적 가정**에 의존한다. 직전 세션에서 남아 있던 패턴이 있다면 `>>`는 그 위에 얹히므로, 의도하지 않은 함수까지 함께 추적 대상에 포함된다. 따라서 실전에서 안전한 패턴은 첫 번째 패턴을 `>`로 시작해 "직전 상태가 무엇이든 이번 측정의 시작은 깨끗한 새 집합"임을 명시적으로 만들고, 그 이후의 추가 패턴만 `>>`로 누적하는 것이다. 정 `>>`만으로 시작하고 싶다면 그 직전에 `echo > /sys/kernel/tracing/set_ftrace_filter`로 한 번 비워 두는 단계를 두면 등가가 된다.
+처음부터 `>` 없이 `>>`만 사용해도 기술적으로는 같은 결과를 만들 수 있다. 빈 상태의 파일에 `>>`로 append한 결과는 한 줄을 새로 쓴 것과 동일하기 때문이다.
+
+그러나 이 방식은 **`set_ftrace_filter`의 직전 상태가 빈 상태였다는 암묵적 가정**에 의존한다. 직전 세션에서 남아 있던 패턴이 있다면 `>>`는 그 위에 얹히므로, 의도하지 않은 함수까지 함께 추적 대상에 포함된다. 따라서 실전에서 안전한 패턴은 첫 번째 패턴을 `>`로 시작해 "직전 상태가 무엇이든 이번 측정의 시작은 깨끗한 새 집합"임을 명시적으로 만들고, 그 이후의 추가 패턴만 `>>`로 누적하는 것이다. 정 `>>`만으로 시작하고 싶다면 그 직전에 `echo > /sys/kernel/tracing/set_ftrace_filter`로 한 번 비워 두면 등가가 된다.
 
 적용 후 `cat /sys/kernel/tracing/set_ftrace_filter`를 하면 입력했던 패턴이 아니라 패턴에 의해 확장된 실제 함수 이름들이 한 줄씩 출력된다. 즉 패턴이 매칭한 함수 목록 자체를 직접 확인할 수 있다. 매칭 후보 전체는 `cat /sys/kernel/tracing/available_filter_functions`에서 볼 수 있으며, 이 목록에 없는 이름의 패턴은 매칭이 0건이 되어 필터 효과를 내지 못한다.
 
@@ -536,13 +549,11 @@ static void __sched notrace __schedule(int sched_mode) /* [!hl] */
 
 	schedule_debug(prev, preempt);
 
-	if (sched_feat(HRTICK) || sched_feat(HRTICK_DL))
-		hrtick_clear(rq);
-
 	klp_sched_try_switch(prev);
 
 	local_irq_disable();
 	rcu_note_context_switch(preempt);
+	migrate_disable_switch(rq, prev);
 
 	/*
 	 * Make sure that signal_pending_state()->signal_pending() below
@@ -564,6 +575,8 @@ static void __sched notrace __schedule(int sched_mode) /* [!hl] */
 	rq_lock(rq, &rf);
 	smp_mb__after_spinlock();
 
+	hrtick_schedule_enter(rq);
+
 	/* Promote REQ to ACT */
 	rq->clock_update_flags <<= 1;
 	update_rq_clock(rq);
@@ -580,34 +593,72 @@ static void __sched notrace __schedule(int sched_mode) /* [!hl] */
 	 */
 	prev_state = READ_ONCE(prev->__state);
 	if (sched_mode == SM_IDLE) {
-		/* SCX must consult the BPF scheduler to tell if rq is empty */
-		if (!rq->nr_running && !scx_enabled()) {
+		/*
+		 * SCX must consult the BPF scheduler to tell if rq is empty,
+		 * and core scheduling may need pick_next_task() to end forced
+		 * idle.
+		 */
+		if (!rq->nr_running && !scx_enabled() &&
+		    !sched_core_idle_needs_pick(rq)) {
 			next = prev;
+			rq->next_class = &idle_sched_class;
 			goto picked;
 		}
 	} else if (!preempt && prev_state) {
 		/*
-		 * We pass task_is_blocked() as the should_block arg
-		 * in order to keep mutex-blocked tasks on the runqueue
-		 * for slection with proxy-exec (without proxy-exec
-		 * task_is_blocked() will always be false).
+		 * Keep mutex-blocked tasks on the runqueue for proxy execution
+		 * only when their scheduling class allows it. Without proxy
+		 * execution, task_is_blocked() always returns false.
 		 */
 		try_to_block_task(rq, prev, &prev_state,
-				  !task_is_blocked(prev));
+				  !task_is_blocked(prev) || !scx_allow_proxy_exec(prev));
 		switch_count = &prev->nvcsw;
 	}
 
 pick_again:
 	assert_balance_callbacks_empty(rq);
 	next = pick_next_task(rq, &rf);
-	rq_set_donor(rq, next);
-	if (unlikely(task_is_blocked(next))) {
-		next = find_proxy_task(rq, next, &rf);
-		if (!next)
-			goto pick_again;
-		if (next == rq->idle)
-			goto keep_resched;
+	rq->next_class = next->sched_class;
+	if (sched_proxy_exec()) {
+		struct task_struct *prev_donor = rq->donor;
+
+		rq_set_donor(rq, next);
+		next->blocked_donor = NULL;
+		if (unlikely(next->is_blocked)) {
+			next = find_proxy_task(rq, next, &rf);
+			if (!next) {
+				zap_balance_callbacks(rq);
+				goto pick_again;
+			}
+			if (next == rq->idle) {
+				zap_balance_callbacks(rq);
+				scx_proxy_reenqueue_retry(rq, next);
+				goto keep_resched;
+			}
+		}
+		if (rq->donor == prev_donor && prev != next) {
+			struct task_struct *donor = rq->donor;
+			/*
+			 * When transitioning like:
+			 *
+			 *         prev         next
+			 * donor:    B            B
+			 * curr:     A          B or C
+			 *
+			 * then put_prev_set_next_task() will not have done
+			 * anything, since B == B. However, A might have
+			 * missed a RT/DL balance opportunity due to being
+			 * on_cpu.
+			 */
+			donor->sched_class->put_prev_task(rq, donor, donor);
+			donor->sched_class->set_next_task(rq, donor, SNT_PICK);
+		}
+		scx_proxy_donor_start(rq);
+		scx_proxy_reenqueue_retry(rq, next);
+	} else {
+		rq_set_donor(rq, next);
 	}
+
 picked:
 	clear_tsk_need_resched(prev);
 	clear_preempt_need_resched();
@@ -647,7 +698,6 @@ keep_resched:
 		 */
 		++*switch_count;
 
-		migrate_disable_switch(rq, prev);
 		psi_account_irqtime(rq, prev, next);
 		psi_sched_switch(prev, next, !task_on_rq_queued(prev) ||
 					     prev->se.sched_delayed);
@@ -658,7 +708,8 @@ keep_resched:
 		rq = context_switch(rq, prev, next, &rf);
 	} else {
 		rq_unpin_lock(rq, &rf);
-		__balance_callbacks(rq);
+		__balance_callbacks(rq, NULL);
+		hrtick_schedule_exit(rq);
 		raw_spin_rq_unlock_irq(rq);
 	}
 	trace_sched_exit_tp(is_switch);
@@ -1281,7 +1332,9 @@ DURATION은 진입 시각과 탈출 시각의 차이를 그대로 잰 값이라,
 
 위 예시에서 `do_sys_openat2()` 한 번의 호출이 총 364.960µs 걸렸음을 마지막 `!` 표가 알려준다. 그 안에서 `do_filp_open`이 320.944µs, 다시 그 안의 `path_openat`이 316.672µs로 거의 전부를 차지하며, 그 내부는 다시 경로 탐색(`link_path_walk` 37.376µs), 권한 확인(`may_open` 52.480µs), 파일 열기(`vfs_open` 147.360µs, 그 내부의 `do_dentry_open` 144.672µs와 `chrdev_open` 115.632µs)로 나뉜다. 즉 한 번의 `open(2)` 호출에서 어느 단계가 병목인지를 한눈에 짚어내는 데 적합하다.
 
-실전에서 자주 부딪히는 문제가 한 가지 있다. `function_graph`의 `trace` 파일은 **모든 CPU의 출력을 타임스탬프순으로 한데 섞어** 내보낸다. 그래서 CPU가 여러 개이고 같은 시간대에 여러 CPU가 바쁘면, 서로 다른 CPU의 호출 트리가 줄 단위로 교차해 찍히고 `{`와 `}`의 들여쓰기 대응이 시각적으로 무너져 호출 관계를 따라가기 어려워진다. 맨 앞의 `0)`·`3)` 같은 CPU 번호로 구분은 되지만, 눈으로 트리를 읽기는 힘들다. 깨끗한 단일 트리를 보려면 **CPU를 하나로 좁히면** 된다. 방법은 둘이다.
+실전에서 자주 부딪히는 문제가 한 가지 있다. `function_graph`의 `trace` 파일은 **모든 CPU의 출력을 타임스탬프순으로 한데 섞어** 내보낸다. 그래서 CPU가 여러 개이고 같은 시간대에 여러 CPU가 바쁘면, 서로 다른 CPU의 호출 트리가 줄 단위로 교차해 찍히고 `{`와 `}`의 들여쓰기 대응이 시각적으로 무너져 호출 관계를 따라가기 어려워진다.
+
+맨 앞의 `0)`·`3)` 같은 CPU 번호로 구분은 되지만, 눈으로 트리를 읽기는 힘들다. 깨끗한 단일 트리를 보려면 **CPU를 하나로 좁히면** 된다. 방법은 둘이다.
 
 - **추적 자체를 한 CPU로 제한**: `tracing_cpumask`에 비트마스크를 쓴다. `echo 1 > /sys/kernel/tracing/tracing_cpumask`는 CPU 0만(`1` = `0b0001`) 추적하므로, 처음부터 다른 CPU의 엔트리가 buffer에 섞이지 않는다.
 - **특정 CPU의 버퍼만 읽기**: ring buffer는 본래 CPU별로 분리되어 있으므로, 모든 CPU를 추적했더라도 `cat /sys/kernel/tracing/per_cpu/cpu0/trace`로 CPU 0의 버퍼만 떠내면 그 CPU의 트리가 교차 없이 깨끗하게 중첩되어 나온다.

@@ -5,16 +5,16 @@
       "path": "kernel/sched/core.c",
       "symbol": "__schedule",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.58",
-          "commit": "2926d88bb7fc4608fd942453d929c39e4e5ec006",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 6801,
-              "code": "static void __sched notrace __schedule(int sched_mode) /* [!hl] */\n{\n\tstruct task_struct *prev, *next;\n\t/*\n\t * On PREEMPT_RT kernel, SM_RTLOCK_WAIT is noted\n\t * as a preemption by schedule_debug() and RCU.\n\t */\n\tbool preempt = sched_mode > SM_NONE;\n\tbool is_switch = false;\n\tunsigned long *switch_count;\n\tunsigned long prev_state;\n\tstruct rq_flags rf;\n\tstruct rq *rq;\n\tint cpu;\n\n\t/* Trace preemptions consistently with task switches */\n\ttrace_sched_entry_tp(sched_mode == SM_PREEMPT);\n\n\tcpu = smp_processor_id();\n\trq = cpu_rq(cpu);\n\tprev = rq->curr;\n\n\tschedule_debug(prev, preempt);\n\n\tif (sched_feat(HRTICK) || sched_feat(HRTICK_DL))\n\t\thrtick_clear(rq);\n\n\tklp_sched_try_switch(prev);\n\n\tlocal_irq_disable();\n\trcu_note_context_switch(preempt);\n\n\t/*\n\t * Make sure that signal_pending_state()->signal_pending() below\n\t * can't be reordered with __set_current_state(TASK_INTERRUPTIBLE)\n\t * done by the caller to avoid the race with signal_wake_up():\n\t *\n\t * __set_current_state(@state)\t\tsignal_wake_up()\n\t * schedule()\t\t\t\t  set_tsk_thread_flag(p, TIF_SIGPENDING)\n\t *\t\t\t\t\t  wake_up_state(p, state)\n\t *   LOCK rq->lock\t\t\t    LOCK p->pi_state\n\t *   smp_mb__after_spinlock()\t\t    smp_mb__after_spinlock()\n\t *     if (signal_pending_state())\t    if (p->state & @state)\n\t *\n\t * Also, the membarrier system call requires a full memory barrier\n\t * after coming from user-space, before storing to rq->curr; this\n\t * barrier matches a full barrier in the proximity of the membarrier\n\t * system call exit.\n\t */\n\trq_lock(rq, &rf);\n\tsmp_mb__after_spinlock();\n\n\t/* Promote REQ to ACT */\n\trq->clock_update_flags <<= 1;\n\tupdate_rq_clock(rq);\n\trq->clock_update_flags = RQCF_UPDATED;\n\n\tswitch_count = &prev->nivcsw;\n\n\t/* Task state changes only considers SM_PREEMPT as preemption */\n\tpreempt = sched_mode == SM_PREEMPT;\n\n\t/*\n\t * We must load prev->state once (task_struct::state is volatile), such\n\t * that we form a control dependency vs deactivate_task() below.\n\t */\n\tprev_state = READ_ONCE(prev->__state);\n\tif (sched_mode == SM_IDLE) {\n\t\t/* SCX must consult the BPF scheduler to tell if rq is empty */\n\t\tif (!rq->nr_running && !scx_enabled()) {\n\t\t\tnext = prev;\n\t\t\tgoto picked;\n\t\t}\n\t} else if (!preempt && prev_state) {\n\t\t/*\n\t\t * We pass task_is_blocked() as the should_block arg\n\t\t * in order to keep mutex-blocked tasks on the runqueue\n\t\t * for slection with proxy-exec (without proxy-exec\n\t\t * task_is_blocked() will always be false).\n\t\t */\n\t\ttry_to_block_task(rq, prev, &prev_state,\n\t\t\t\t  !task_is_blocked(prev));\n\t\tswitch_count = &prev->nvcsw;\n\t}\n\npick_again:\n\tassert_balance_callbacks_empty(rq);\n\tnext = pick_next_task(rq, &rf);\n\trq_set_donor(rq, next);\n\tif (unlikely(task_is_blocked(next))) {\n\t\tnext = find_proxy_task(rq, next, &rf);\n\t\tif (!next)\n\t\t\tgoto pick_again;\n\t\tif (next == rq->idle)\n\t\t\tgoto keep_resched;\n\t}\npicked:\n\tclear_tsk_need_resched(prev);\n\tclear_preempt_need_resched();\nkeep_resched:\n\trq->last_seen_need_resched_ns = 0;\n\n\tis_switch = prev != next;\n\tif (likely(is_switch)) {\n\t\trq->nr_switches++;\n\t\t/*\n\t\t * RCU users of rcu_dereference(rq->curr) may not see\n\t\t * changes to task_struct made by pick_next_task().\n\t\t */\n\t\tRCU_INIT_POINTER(rq->curr, next);\n\n\t\t/*\n\t\t * The membarrier system call requires each architecture\n\t\t * to have a full memory barrier after updating\n\t\t * rq->curr, before returning to user-space.\n\t\t *\n\t\t * Here are the schemes providing that barrier on the\n\t\t * various architectures:\n\t\t * - mm ? switch_mm() : mmdrop() for x86, s390, sparc, PowerPC,\n\t\t *   RISC-V.  switch_mm() relies on membarrier_arch_switch_mm()\n\t\t *   on PowerPC and on RISC-V.\n\t\t * - finish_lock_switch() for weakly-ordered\n\t\t *   architectures where spin_unlock is a full barrier,\n\t\t * - switch_to() for arm64 (weakly-ordered, spin_unlock\n\t\t *   is a RELEASE barrier),\n\t\t *\n\t\t * The barrier matches a full barrier in the proximity of\n\t\t * the membarrier system call entry.\n\t\t *\n\t\t * On RISC-V, this barrier pairing is also needed for the\n\t\t * SYNC_CORE command when switching between processes, cf.\n\t\t * the inline comments in membarrier_arch_switch_mm().\n\t\t */\n\t\t++*switch_count;\n\n\t\tmigrate_disable_switch(rq, prev);\n\t\tpsi_account_irqtime(rq, prev, next);\n\t\tpsi_sched_switch(prev, next, !task_on_rq_queued(prev) ||\n\t\t\t\t\t     prev->se.sched_delayed);\n\n\t\ttrace_sched_switch(preempt, prev, next, prev_state); /* [!hl] */\n\n\t\t/* Also unlocks the rq: */\n\t\trq = context_switch(rq, prev, next, &rf);\n\t} else {\n\t\trq_unpin_lock(rq, &rf);\n\t\t__balance_callbacks(rq);\n\t\traw_spin_rq_unlock_irq(rq);\n\t}\n\ttrace_sched_exit_tp(is_switch);\n}"
+              "startLine": 7248,
+              "code": "static void __sched notrace __schedule(int sched_mode) /* [!hl] */\n{\n\tstruct task_struct *prev, *next;\n\t/*\n\t * On PREEMPT_RT kernel, SM_RTLOCK_WAIT is noted\n\t * as a preemption by schedule_debug() and RCU.\n\t */\n\tbool preempt = sched_mode > SM_NONE;\n\tbool is_switch = false;\n\tunsigned long *switch_count;\n\tunsigned long prev_state;\n\tstruct rq_flags rf;\n\tstruct rq *rq;\n\tint cpu;\n\n\t/* Trace preemptions consistently with task switches */\n\ttrace_sched_entry_tp(sched_mode == SM_PREEMPT);\n\n\tcpu = smp_processor_id();\n\trq = cpu_rq(cpu);\n\tprev = rq->curr;\n\n\tschedule_debug(prev, preempt);\n\n\tklp_sched_try_switch(prev);\n\n\tlocal_irq_disable();\n\trcu_note_context_switch(preempt);\n\tmigrate_disable_switch(rq, prev);\n\n\t/*\n\t * Make sure that signal_pending_state()->signal_pending() below\n\t * can't be reordered with __set_current_state(TASK_INTERRUPTIBLE)\n\t * done by the caller to avoid the race with signal_wake_up():\n\t *\n\t * __set_current_state(@state)\t\tsignal_wake_up()\n\t * schedule()\t\t\t\t  set_tsk_thread_flag(p, TIF_SIGPENDING)\n\t *\t\t\t\t\t  wake_up_state(p, state)\n\t *   LOCK rq->lock\t\t\t    LOCK p->pi_state\n\t *   smp_mb__after_spinlock()\t\t    smp_mb__after_spinlock()\n\t *     if (signal_pending_state())\t    if (p->state & @state)\n\t *\n\t * Also, the membarrier system call requires a full memory barrier\n\t * after coming from user-space, before storing to rq->curr; this\n\t * barrier matches a full barrier in the proximity of the membarrier\n\t * system call exit.\n\t */\n\trq_lock(rq, &rf);\n\tsmp_mb__after_spinlock();\n\n\thrtick_schedule_enter(rq);\n\n\t/* Promote REQ to ACT */\n\trq->clock_update_flags <<= 1;\n\tupdate_rq_clock(rq);\n\trq->clock_update_flags = RQCF_UPDATED;\n\n\tswitch_count = &prev->nivcsw;\n\n\t/* Task state changes only considers SM_PREEMPT as preemption */\n\tpreempt = sched_mode == SM_PREEMPT;\n\n\t/*\n\t * We must load prev->state once (task_struct::state is volatile), such\n\t * that we form a control dependency vs deactivate_task() below.\n\t */\n\tprev_state = READ_ONCE(prev->__state);\n\tif (sched_mode == SM_IDLE) {\n\t\t/*\n\t\t * SCX must consult the BPF scheduler to tell if rq is empty,\n\t\t * and core scheduling may need pick_next_task() to end forced\n\t\t * idle.\n\t\t */\n\t\tif (!rq->nr_running && !scx_enabled() &&\n\t\t    !sched_core_idle_needs_pick(rq)) {\n\t\t\tnext = prev;\n\t\t\trq->next_class = &idle_sched_class;\n\t\t\tgoto picked;\n\t\t}\n\t} else if (!preempt && prev_state) {\n\t\t/*\n\t\t * Keep mutex-blocked tasks on the runqueue for proxy execution\n\t\t * only when their scheduling class allows it. Without proxy\n\t\t * execution, task_is_blocked() always returns false.\n\t\t */\n\t\ttry_to_block_task(rq, prev, &prev_state,\n\t\t\t\t  !task_is_blocked(prev) || !scx_allow_proxy_exec(prev));\n\t\tswitch_count = &prev->nvcsw;\n\t}\n\npick_again:\n\tassert_balance_callbacks_empty(rq);\n\tnext = pick_next_task(rq, &rf);\n\trq->next_class = next->sched_class;\n\tif (sched_proxy_exec()) {\n\t\tstruct task_struct *prev_donor = rq->donor;\n\n\t\trq_set_donor(rq, next);\n\t\tnext->blocked_donor = NULL;\n\t\tif (unlikely(next->is_blocked)) {\n\t\t\tnext = find_proxy_task(rq, next, &rf);\n\t\t\tif (!next) {\n\t\t\t\tzap_balance_callbacks(rq);\n\t\t\t\tgoto pick_again;\n\t\t\t}\n\t\t\tif (next == rq->idle) {\n\t\t\t\tzap_balance_callbacks(rq);\n\t\t\t\tscx_proxy_reenqueue_retry(rq, next);\n\t\t\t\tgoto keep_resched;\n\t\t\t}\n\t\t}\n\t\tif (rq->donor == prev_donor && prev != next) {\n\t\t\tstruct task_struct *donor = rq->donor;\n\t\t\t/*\n\t\t\t * When transitioning like:\n\t\t\t *\n\t\t\t *         prev         next\n\t\t\t * donor:    B            B\n\t\t\t * curr:     A          B or C\n\t\t\t *\n\t\t\t * then put_prev_set_next_task() will not have done\n\t\t\t * anything, since B == B. However, A might have\n\t\t\t * missed a RT/DL balance opportunity due to being\n\t\t\t * on_cpu.\n\t\t\t */\n\t\t\tdonor->sched_class->put_prev_task(rq, donor, donor);\n\t\t\tdonor->sched_class->set_next_task(rq, donor, SNT_PICK);\n\t\t}\n\t\tscx_proxy_donor_start(rq);\n\t\tscx_proxy_reenqueue_retry(rq, next);\n\t} else {\n\t\trq_set_donor(rq, next);\n\t}\n\npicked:\n\tclear_tsk_need_resched(prev);\n\tclear_preempt_need_resched();\nkeep_resched:\n\trq->last_seen_need_resched_ns = 0;\n\n\tis_switch = prev != next;\n\tif (likely(is_switch)) {\n\t\trq->nr_switches++;\n\t\t/*\n\t\t * RCU users of rcu_dereference(rq->curr) may not see\n\t\t * changes to task_struct made by pick_next_task().\n\t\t */\n\t\tRCU_INIT_POINTER(rq->curr, next);\n\n\t\t/*\n\t\t * The membarrier system call requires each architecture\n\t\t * to have a full memory barrier after updating\n\t\t * rq->curr, before returning to user-space.\n\t\t *\n\t\t * Here are the schemes providing that barrier on the\n\t\t * various architectures:\n\t\t * - mm ? switch_mm() : mmdrop() for x86, s390, sparc, PowerPC,\n\t\t *   RISC-V.  switch_mm() relies on membarrier_arch_switch_mm()\n\t\t *   on PowerPC and on RISC-V.\n\t\t * - finish_lock_switch() for weakly-ordered\n\t\t *   architectures where spin_unlock is a full barrier,\n\t\t * - switch_to() for arm64 (weakly-ordered, spin_unlock\n\t\t *   is a RELEASE barrier),\n\t\t *\n\t\t * The barrier matches a full barrier in the proximity of\n\t\t * the membarrier system call entry.\n\t\t *\n\t\t * On RISC-V, this barrier pairing is also needed for the\n\t\t * SYNC_CORE command when switching between processes, cf.\n\t\t * the inline comments in membarrier_arch_switch_mm().\n\t\t */\n\t\t++*switch_count;\n\n\t\tpsi_account_irqtime(rq, prev, next);\n\t\tpsi_sched_switch(prev, next, !task_on_rq_queued(prev) ||\n\t\t\t\t\t     prev->se.sched_delayed);\n\n\t\ttrace_sched_switch(preempt, prev, next, prev_state); /* [!hl] */\n\n\t\t/* Also unlocks the rq: */\n\t\trq = context_switch(rq, prev, next, &rf);\n\t} else {\n\t\trq_unpin_lock(rq, &rf);\n\t\t__balance_callbacks(rq, NULL);\n\t\thrtick_schedule_exit(rq);\n\t\traw_spin_rq_unlock_irq(rq);\n\t}\n\ttrace_sched_exit_tp(is_switch);\n}"
             }
           ]
         }
@@ -24,12 +24,12 @@
       "path": "include/trace/events/sched.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.58",
-          "commit": "2926d88bb7fc4608fd942453d929c39e4e5ec006",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
               "startLine": 220,
@@ -43,12 +43,12 @@
       "path": "arch/x86/kernel/ftrace_64.S",
       "symbol": "",
       "lang": "asm",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.58",
-          "commit": "2926d88bb7fc4608fd942453d929c39e4e5ec006",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
               "startLine": 148,
@@ -62,12 +62,12 @@
       "path": "arch/arm64/kernel/entry-ftrace.S",
       "symbol": "",
       "lang": "asm",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.58",
-          "commit": "2926d88bb7fc4608fd942453d929c39e4e5ec006",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
               "startLine": 17,
@@ -81,12 +81,12 @@
       "path": "arch/riscv/include/asm/ftrace.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.58",
-          "commit": "2926d88bb7fc4608fd942453d929c39e4e5ec006",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
               "startLine": 53,
@@ -108,16 +108,20 @@
       "path": "kernel/trace/Makefile",
       "symbol": "",
       "lang": "makefile",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.58",
-          "commit": "2926d88bb7fc4608fd942453d929c39e4e5ec006",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 46,
-              "code": "obj-$(CONFIG_FUNCTION_TRACER) += libftrace.o\nobj-$(CONFIG_RING_BUFFER) += ring_buffer.o\nobj-$(CONFIG_RING_BUFFER_BENCHMARK) += ring_buffer_benchmark.o\n\nobj-$(CONFIG_TRACING) += trace.o\nobj-$(CONFIG_TRACING) += trace_output.o\nobj-$(CONFIG_TRACING) += trace_seq.o\nobj-$(CONFIG_TRACING) += trace_stat.o\nobj-$(CONFIG_TRACING) += trace_printk.o\nobj-$(CONFIG_TRACING) += \tpid_list.o\nobj-$(CONFIG_TRACING_MAP) += tracing_map.o\nobj-$(CONFIG_PREEMPTIRQ_DELAY_TEST) += preemptirq_delay_test.o\nobj-$(CONFIG_SYNTH_EVENT_GEN_TEST) += synth_event_gen_test.o\nobj-$(CONFIG_KPROBE_EVENT_GEN_TEST) += kprobe_event_gen_test.o\nobj-$(CONFIG_CONTEXT_SWITCH_TRACER) += trace_sched_switch.o\nobj-$(CONFIG_FUNCTION_TRACER) += trace_functions.o\nobj-$(CONFIG_PREEMPTIRQ_TRACEPOINTS) += trace_preemptirq.o\nobj-$(CONFIG_IRQSOFF_TRACER) += trace_irqsoff.o\nobj-$(CONFIG_PREEMPT_TRACER) += trace_irqsoff.o\nobj-$(CONFIG_SCHED_TRACER) += trace_sched_wakeup.o\nobj-$(CONFIG_HWLAT_TRACER) += trace_hwlat.o\nobj-$(CONFIG_OSNOISE_TRACER) += trace_osnoise.o\nobj-$(CONFIG_NOP_TRACER) += trace_nop.o\nobj-$(CONFIG_STACK_TRACER) += trace_stack.o\nobj-$(CONFIG_MMIOTRACE) += trace_mmiotrace.o\nobj-$(CONFIG_FUNCTION_GRAPH_TRACER) += trace_functions_graph.o\nobj-$(CONFIG_TRACE_BRANCH_PROFILING) += trace_branch.o\nobj-$(CONFIG_BLK_DEV_IO_TRACE) += blktrace.o\nobj-$(CONFIG_FUNCTION_GRAPH_TRACER) += fgraph.o\nifeq ($(CONFIG_BLOCK),y)\nobj-$(CONFIG_EVENT_TRACING) += blktrace.o\nendif\nobj-$(CONFIG_EVENT_TRACING) += trace_events.o\nobj-$(CONFIG_EVENT_TRACING) += trace_export.o\nobj-$(CONFIG_FTRACE_SYSCALLS) += trace_syscalls.o\nifeq ($(CONFIG_PERF_EVENTS),y)\nobj-$(CONFIG_EVENT_TRACING) += trace_event_perf.o\nendif\nobj-$(CONFIG_EVENT_TRACING) += trace_events_filter.o\nobj-$(CONFIG_EVENT_TRACING) += trace_events_trigger.o\nobj-$(CONFIG_EPROBE_EVENTS) += trace_eprobe.o\nobj-$(CONFIG_TRACE_EVENT_INJECT) += trace_events_inject.o\nobj-$(CONFIG_SYNTH_EVENTS) += trace_events_synth.o\nobj-$(CONFIG_HIST_TRIGGERS) += trace_events_hist.o\nobj-$(CONFIG_USER_EVENTS) += trace_events_user.o\nobj-$(CONFIG_BPF_EVENTS) += bpf_trace.o\nobj-$(CONFIG_KPROBE_EVENTS) += trace_kprobe.o\nobj-$(CONFIG_TRACEPOINTS) += error_report-traces.o\nobj-$(CONFIG_TRACEPOINTS) += power-traces.o\nifeq ($(CONFIG_PM),y)\nobj-$(CONFIG_TRACEPOINTS) += rpm-traces.o\nendif\nifeq ($(CONFIG_TRACING),y)\nobj-$(CONFIG_KGDB_KDB) += trace_kdb.o\nendif\nobj-$(CONFIG_DYNAMIC_EVENTS) += trace_dynevent.o\nobj-$(CONFIG_PROBE_EVENTS) += trace_probe.o\nobj-$(CONFIG_PROBE_EVENTS_BTF_ARGS) += trace_btf.o\nobj-$(CONFIG_UPROBE_EVENTS) += trace_uprobe.o\nobj-$(CONFIG_BOOTTIME_TRACING) += trace_boot.o\nobj-$(CONFIG_FTRACE_RECORD_RECURSION) += trace_recursion_record.o\nobj-$(CONFIG_FPROBE) += fprobe.o\nobj-$(CONFIG_RETHOOK) += rethook.o\nobj-$(CONFIG_FPROBE_EVENTS) += trace_fprobe.o\n\nobj-$(CONFIG_TRACEPOINT_BENCHMARK) += trace_benchmark.o\nobj-$(CONFIG_RV) += rv/\n\nlibftrace-y := ftrace.o"
+              "startLine": 63,
+              "code": "obj-$(CONFIG_FUNCTION_TRACER) += libftrace.o\nobj-$(CONFIG_RING_BUFFER) += ring_buffer.o\nobj-$(CONFIG_RING_BUFFER_BENCHMARK) += ring_buffer_benchmark.o\n\nobj-$(CONFIG_TRACING) += trace.o\nobj-$(CONFIG_TRACING) += trace_output.o\nobj-$(CONFIG_TRACING) += trace_seq.o\nobj-$(CONFIG_TRACING) += trace_stat.o\nobj-$(CONFIG_TRACING) += trace_printk.o\nobj-$(CONFIG_TRACING) += trace_pid.o\nobj-$(CONFIG_TRACER_SNAPSHOT) += trace_snapshot.o\nobj-$(CONFIG_TRACING) += \tpid_list.o\nobj-$(CONFIG_TRACING_MAP) += tracing_map.o\nobj-$(CONFIG_PREEMPTIRQ_DELAY_TEST) += preemptirq_delay_test.o\nobj-$(CONFIG_SYNTH_EVENT_GEN_TEST) += synth_event_gen_test.o\nobj-$(CONFIG_KPROBE_EVENT_GEN_TEST) += kprobe_event_gen_test.o\nobj-$(CONFIG_CONTEXT_SWITCH_TRACER) += trace_sched_switch.o\nobj-$(CONFIG_FUNCTION_TRACER) += trace_functions.o\nobj-$(CONFIG_PREEMPTIRQ_TRACEPOINTS) += trace_preemptirq.o\nobj-$(CONFIG_IRQSOFF_TRACER) += trace_irqsoff.o\nobj-$(CONFIG_PREEMPT_TRACER) += trace_irqsoff.o\nobj-$(CONFIG_SCHED_TRACER) += trace_sched_wakeup.o\nobj-$(CONFIG_HWLAT_TRACER) += trace_hwlat.o\nobj-$(CONFIG_OSNOISE_TRACER) += trace_osnoise.o\nobj-$(CONFIG_NOP_TRACER) += trace_nop.o\nobj-$(CONFIG_STACK_TRACER) += trace_stack.o\nobj-$(CONFIG_MMIOTRACE) += trace_mmiotrace.o\nobj-$(CONFIG_FUNCTION_GRAPH_TRACER) += trace_functions_graph.o\nobj-$(CONFIG_TRACE_BRANCH_PROFILING) += trace_branch.o\nobj-$(CONFIG_BLK_DEV_IO_TRACE) += blktrace.o\nobj-$(CONFIG_FUNCTION_GRAPH_TRACER) += fgraph.o\nifeq ($(CONFIG_BLOCK),y)\nobj-$(CONFIG_EVENT_TRACING) += blktrace.o\nendif\nobj-$(CONFIG_EVENT_TRACING) += trace_events.o\nobj-$(CONFIG_EVENT_TRACING) += trace_export.o\nobj-$(CONFIG_EVENT_TRACING_TEST) += trace_events_test.o\nobj-$(CONFIG_FTRACE_SYSCALLS) += trace_syscalls.o\nifeq ($(CONFIG_PERF_EVENTS),y)\nobj-$(CONFIG_EVENT_TRACING) += trace_event_perf.o\nendif\nobj-$(CONFIG_EVENT_TRACING) += trace_events_filter.o\nobj-$(CONFIG_EVENT_TRACING) += trace_events_trigger.o\nobj-$(CONFIG_EPROBE_EVENTS) += trace_eprobe.o\nobj-$(CONFIG_TRACE_EVENT_INJECT) += trace_events_inject.o\nobj-$(CONFIG_SYNTH_EVENTS) += trace_events_synth.o\nobj-$(CONFIG_HIST_TRIGGERS) += trace_events_hist.o\nobj-$(CONFIG_USER_EVENTS) += trace_events_user.o\nobj-$(CONFIG_BPF_EVENTS) += bpf_trace.o\nobj-$(CONFIG_KPROBE_EVENTS) += trace_kprobe.o\nobj-$(CONFIG_TRACEPOINTS) += error_report-traces.o\nobj-$(CONFIG_TRACEPOINTS) += power-traces.o\nifeq ($(CONFIG_PM),y)\nobj-$(CONFIG_TRACEPOINTS) += rpm-traces.o\nendif\nifeq ($(CONFIG_TRACING),y)\nobj-$(CONFIG_KGDB_KDB) += trace_kdb.o\nendif\nobj-$(CONFIG_DYNAMIC_EVENTS) += trace_dynevent.o\nobj-$(CONFIG_PROBE_EVENTS) += trace_probe.o\nobj-$(CONFIG_DEBUG_INFO_BTF) += trace_btf.o\nobj-$(CONFIG_UPROBE_EVENTS) += trace_uprobe.o\nobj-$(CONFIG_BOOTTIME_TRACING) += trace_boot.o\nobj-$(CONFIG_FTRACE_RECORD_RECURSION) += trace_recursion_record.o\nobj-$(CONFIG_FPROBE) += fprobe.o\nobj-$(CONFIG_RETHOOK) += rethook.o\nobj-$(CONFIG_FPROBE_EVENTS) += trace_fprobe.o\n\nobj-$(CONFIG_TRACEPOINT_BENCHMARK) += trace_benchmark.o\nobj-$(CONFIG_RV) += rv/\n\nobj-$(CONFIG_TRACE_REMOTE) += trace_remote.o\nobj-$(CONFIG_SIMPLE_RING_BUFFER) += simple_ring_buffer.o\nobj-$(CONFIG_TRACE_REMOTE_TEST) += remote_test.o"
+            },
+            {
+              "startLine": 168,
+              "code": "libftrace-y := ftrace.o"
             }
           ]
         }

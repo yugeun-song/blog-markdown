@@ -5,27 +5,27 @@
       "path": "include/uapi/linux/if_ether.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
               "startLine": 27,
               "code": "/*\n *\tIEEE 802.3 Ethernet magic constants.  The frame sizes omit the preamble /* [!hl] */\n *\tand FCS/CRC (frame check sequence). /* [!hl] */\n */\n\n#define ETH_ALEN\t6\t\t/* Octets in one ethernet addr\t */\n#define ETH_TLEN\t2\t\t/* Octets in ethernet type field */\n#define ETH_HLEN\t14\t\t/* Total octets in header.\t */ /* [!hl] */\n#define ETH_ZLEN\t60\t\t/* Min. octets in frame sans FCS */\n#define ETH_DATA_LEN\t1500\t\t/* Max. octets in payload\t */\n#define ETH_FRAME_LEN\t1514\t\t/* Max. octets in frame sans FCS */\n#define ETH_FCS_LEN\t4\t\t/* Octets in the FCS\t\t */"
             },
             {
-              "startLine": 123,
+              "startLine": 129,
               "code": "#define ETH_P_802_3_MIN\t0x0600\t\t/* If the value in the ethernet type is more than this value\n\t\t\t\t\t * then the frame is Ethernet II. Else it is 802.3 */"
             },
             {
-              "startLine": 163,
+              "startLine": 173,
               "code": "/*\n *\tThis is an Ethernet frame header. /* [!hl] */\n */"
             },
             {
-              "startLine": 173,
+              "startLine": 183,
               "code": "struct ethhdr {\n\tunsigned char\th_dest[ETH_ALEN];\t/* destination eth addr\t*/\n\tunsigned char\th_source[ETH_ALEN];\t/* source ether addr\t*/\n\t__be16\t\th_proto;\t\t/* packet type ID field\t*/\n} __attribute__((packed));"
             }
           ]
@@ -36,19 +36,19 @@
       "path": "include/linux/etherdevice.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 123,
+              "startLine": 151,
               "code": "/**\n * is_multicast_ether_addr - Determine if the Ethernet address is a multicast.\n * @addr: Pointer to a six-byte array containing the Ethernet address\n *\n * Return: true if the address is a multicast address.\n * By definition the broadcast address is also a multicast address.\n */\nstatic inline bool is_multicast_ether_addr(const u8 *addr)\n{\n#if defined(CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS)\n\tu32 a = *(const u32 *)addr;\n#else\n\tu16 a = *(const u16 *)addr;\n#endif\n#ifdef __BIG_ENDIAN\n\treturn 0x01 & (a >> ((sizeof(a) * 8) - 8)); /* [!hl] */\n#else\n\treturn 0x01 & a; /* [!hl] */\n#endif\n}"
             },
             {
-              "startLine": 157,
+              "startLine": 185,
               "code": "/**\n * is_local_ether_addr - Determine if the Ethernet address is locally-assigned one (IEEE 802).\n * @addr: Pointer to a six-byte array containing the Ethernet address\n *\n * Return: true if the address is a local address.\n */\nstatic inline bool is_local_ether_addr(const u8 *addr)\n{\n\treturn 0x02 & addr[0]; /* [!hl] */\n}"
             }
           ]
@@ -59,19 +59,19 @@
       "path": "drivers/net/ethernet/intel/ice/ice_main.c",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 6508,
+              "startLine": 6451,
               "code": "static int\nice_set_features(struct net_device *netdev, netdev_features_t features)\n{\n\tnetdev_features_t changed = netdev->features ^ features;\n\tstruct ice_netdev_priv *np = netdev_priv(netdev);\n\tstruct ice_vsi *vsi = np->vsi;"
             },
             {
-              "startLine": 6541,
+              "startLine": 6484,
               "code": "\t/* Turn on receive of FCS aka CRC, and after setting this\n\t * flag the packet data will have the 4 byte CRC appended\n\t */\n\tif (changed & NETIF_F_RXFCS) {\n\t\tif ((features & NETIF_F_RXFCS) &&\n\t\t    (features & NETIF_VLAN_STRIPPING_FEATURES)) {\n\t\t\tdev_err(ice_pf_to_dev(vsi->back),\n\t\t\t\t\"To disable FCS/CRC stripping, you must first disable VLAN stripping\\n\");\n\t\t\treturn -EIO;\n\t\t}\n\n\t\tice_vsi_cfg_crc_strip(vsi, !!(features & NETIF_F_RXFCS)); /* [!hl] */\n\t\tret = ice_down_up(vsi); /* [!hl] */\n\t\tif (ret)\n\t\t\treturn ret;\n\t}"
             }
           ]
@@ -82,12 +82,12 @@
       "path": "drivers/net/ethernet/intel/ice/ice_base.c",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
               "startLine": 473,
@@ -98,7 +98,7 @@
               "code": "\t/* Strip the Ethernet CRC bytes before the packet is posted to host\n\t * memory.\n\t */\n\trlan_ctx.crcstrip = !(ring->flags & ICE_RX_FLAGS_CRC_STRIP_DIS); /* [!hl] */"
             },
             {
-              "startLine": 568,
+              "startLine": 589,
               "code": "\t/* Absolute queue number out of 2K needs to be passed */\n\terr = ice_write_rxq_ctx(hw, &rlan_ctx, pf_q); /* [!hl] */"
             }
           ]
@@ -109,31 +109,31 @@
       "path": "drivers/net/ethernet/intel/ice/ice_common.c",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 1385,
+              "startLine": 1345,
               "code": "static void ice_copy_rxq_ctx_to_hw(struct ice_hw *hw,\n\t\t\t\t   const ice_rxq_ctx_buf_t *rxq_ctx,\n\t\t\t\t   u32 rxq_index)\n{\n\t/* Copy each dword separately to HW */\n\tfor (int i = 0; i < ICE_RXQ_CTX_SIZE_DWORDS; i++) {\n\t\tu32 ctx = ((const u32 *)rxq_ctx)[i];\n\n\t\twr32(hw, QRX_CONTEXT(i, rxq_index), ctx); /* [!hl] */\n\n\t\tice_debug(hw, ICE_DBG_QCTX, \"qrxdata[%d]: %08X\\n\", i, ctx);\n\t}\n}"
             },
             {
-              "startLine": 1422,
+              "startLine": 1382,
               "code": "/* LAN Rx Queue Context */\nstatic const struct packed_field_u8 ice_rlan_ctx_fields[] = {\n\t\t\t\t /* Field\t\tWidth\tLSB */"
             },
             {
-              "startLine": 1433,
+              "startLine": 1393,
               "code": "\tICE_CTX_STORE(ice_rlan_ctx, crcstrip,\t\t1,\t117), /* [!hl] */"
             },
             {
-              "startLine": 1455,
+              "startLine": 1415,
               "code": "static void ice_pack_rxq_ctx(const struct ice_rlan_ctx *ctx,\n\t\t\t     ice_rxq_ctx_buf_t *buf)\n{\n\tpack_fields(buf, sizeof(*buf), ctx, ice_rlan_ctx_fields, /* [!hl] */\n\t\t    QUIRK_LITTLE_ENDIAN | QUIRK_LSW32_IS_FIRST);\n}"
             },
             {
-              "startLine": 1488,
+              "startLine": 1448,
               "code": "int ice_write_rxq_ctx(struct ice_hw *hw, struct ice_rlan_ctx *rlan_ctx,\n\t\t      u32 rxq_index)\n{\n\tice_rxq_ctx_buf_t buf = {};\n\n\tif (rxq_index > QRX_CTRL_MAX_INDEX)\n\t\treturn -EINVAL;\n\n\tice_pack_rxq_ctx(rlan_ctx, &buf); /* [!hl] */\n\tice_copy_rxq_ctx_to_hw(hw, &buf, rxq_index);\n\n\treturn 0;\n}"
             }
           ]
@@ -144,19 +144,19 @@
       "path": "net/ethernet/eth.c",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 342,
+              "startLine": 328,
               "code": "void ether_setup(struct net_device *dev)\n{"
             },
             {
-              "startLine": 353,
+              "startLine": 339,
               "code": "\tdev->flags\t\t= IFF_BROADCAST|IFF_MULTICAST;\n\tdev->priv_flags\t\t|= IFF_TX_SKB_SHARING;\n\n\teth_broadcast_addr(dev->broadcast); /* [!hl] */\n\n}"
             }
           ]
@@ -167,15 +167,15 @@
       "path": "include/linux/etherdevice.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 250,
+              "startLine": 278,
               "code": "static inline void eth_broadcast_addr(u8 *addr)\n{\n\tmemset(addr, 0xff, ETH_ALEN); /* [!hl] */\n}"
             }
           ]
@@ -186,16 +186,16 @@
       "path": "net/ethernet/eth.c",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
               "startLine": 155,
-              "code": "__be16 eth_type_trans(struct sk_buff *skb, struct net_device *dev)\n{\n\tunsigned short _service_access_point;\n\tconst unsigned short *sap;\n\tconst struct ethhdr *eth;\n\n\tskb->dev = dev;\n\tskb_reset_mac_header(skb);\n\n\teth = eth_skb_pull_mac(skb);\n\teth_skb_pkt_type(skb, dev); /* [!hl] */"
+              "code": "__be16 eth_type_trans(struct sk_buff *skb, struct net_device *dev)\n{\n\tconst struct ethhdr *eth;\n\n\tskb->dev = dev;\n\tskb_reset_mac_header(skb);\n\n\teth = eth_skb_pull_mac(skb);\n\teth_skb_pkt_type(skb, dev); /* [!hl] */"
             }
           ]
         }
@@ -205,15 +205,15 @@
       "path": "include/linux/etherdevice.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 623,
+              "startLine": 651,
               "code": "static inline void eth_skb_pkt_type(struct sk_buff *skb,\n\t\t\t\t    const struct net_device *dev)\n{\n\tconst struct ethhdr *eth = eth_hdr(skb);\n\n\tif (unlikely(!ether_addr_equal_64bits(eth->h_dest, dev->dev_addr))) {\n\t\tif (unlikely(is_multicast_ether_addr_64bits(eth->h_dest))) { /* [!hl] */\n\t\t\tif (ether_addr_equal_64bits(eth->h_dest, dev->broadcast)) /* [!hl] */\n\t\t\t\tskb->pkt_type = PACKET_BROADCAST; /* [!hl] */\n\t\t\telse\n\t\t\t\tskb->pkt_type = PACKET_MULTICAST; /* [!hl] */\n\t\t} else {\n\t\t\tskb->pkt_type = PACKET_OTHERHOST;\n\t\t}\n\t}\n}"
             }
           ]
@@ -224,19 +224,19 @@
       "path": "net/ipv4/arp.c",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 187,
+              "startLine": 186,
               "code": "int arp_mc_map(__be32 addr, u8 *haddr, struct net_device *dev, int dir)\n{\n\tswitch (dev->type) {\n\tcase ARPHRD_ETHER:\n\tcase ARPHRD_FDDI:\n\tcase ARPHRD_IEEE802:\n\t\tip_eth_mc_map(addr, haddr); /* [!hl] */\n\t\treturn 0;"
             },
             {
-              "startLine": 206,
+              "startLine": 205,
               "code": "\t}\n\treturn -EINVAL;\n}"
             }
           ]
@@ -247,15 +247,15 @@
       "path": "include/net/ip.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 651,
+              "startLine": 637,
               "code": "static inline void ip_eth_mc_map(__be32 naddr, char *buf)\n{\n\t__u32 addr=ntohl(naddr);\n\tbuf[0]=0x01;\n\tbuf[1]=0x00;\n\tbuf[2]=0x5e;\n\tbuf[5]=addr&0xFF;\n\taddr>>=8;\n\tbuf[4]=addr&0xFF;\n\taddr>>=8;\n\tbuf[3]=addr&0x7F; /* [!hl] */\n}"
             }
           ]
@@ -266,19 +266,19 @@
       "path": "net/ipv6/ndisc.c",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 287,
+              "startLine": 288,
               "code": "int ndisc_mc_map(const struct in6_addr *addr, char *buf, struct net_device *dev, int dir)\n{\n\tswitch (dev->type) {\n\tcase ARPHRD_ETHER:\n\tcase ARPHRD_IEEE802:\t/* Not sure. Check it later. --ANK */\n\tcase ARPHRD_FDDI:\n\t\tipv6_eth_mc_map(addr, buf); /* [!hl] */\n\t\treturn 0;"
             },
             {
-              "startLine": 308,
+              "startLine": 309,
               "code": "\t}\n\treturn -EINVAL;\n}"
             }
           ]
@@ -289,12 +289,12 @@
       "path": "include/net/if_inet6.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
               "startLine": 222,
@@ -308,15 +308,15 @@
       "path": "net/ethernet/eth.c",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 272,
+              "startLine": 258,
               "code": "int eth_prepare_mac_addr_change(struct net_device *dev, void *p)\n{\n\tstruct sockaddr *addr = p;\n\n\tif (!(dev->priv_flags & IFF_LIVE_ADDR_CHANGE) && netif_running(dev))\n\t\treturn -EBUSY;\n\tif (!is_valid_ether_addr(addr->sa_data)) /* [!hl] */\n\t\treturn -EADDRNOTAVAIL; /* [!hl] */\n\treturn 0;\n}"
             }
           ]
@@ -327,15 +327,15 @@
       "path": "include/linux/etherdevice.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 205,
+              "startLine": 233,
               "code": "static inline bool is_valid_ether_addr(const u8 *addr)\n{\n\t/* FF:FF:FF:FF:FF:FF is a multicast address so we don't need to\n\t * explicitly check for it here. */\n\treturn !is_multicast_ether_addr(addr) && !is_zero_ether_addr(addr); /* [!hl] */\n}"
             }
           ]
@@ -346,23 +346,23 @@
       "path": "drivers/net/veth.c",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 1822,
+              "startLine": 1843,
               "code": "static int veth_newlink(struct net_device *dev,\n\t\t\tstruct rtnl_newlink_params *params,\n\t\t\tstruct netlink_ext_ack *extack)\n{\n\tstruct net *peer_net = rtnl_newlink_peer_net(params);\n\tstruct nlattr **data = params->data;\n\tstruct nlattr **tb = params->tb;"
             },
             {
-              "startLine": 1864,
+              "startLine": 1885,
               "code": "\tif (!ifmp || !tbp[IFLA_ADDRESS])\n\t\teth_hw_addr_random(peer); /* [!hl] */"
             },
             {
-              "startLine": 1893,
+              "startLine": 1914,
               "code": "\tif (tb[IFLA_ADDRESS] == NULL)\n\t\teth_hw_addr_random(dev); /* [!hl] */"
             }
           ]
@@ -373,19 +373,19 @@
       "path": "include/linux/etherdevice.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 237,
+              "startLine": 265,
               "code": "static inline void eth_random_addr(u8 *addr)\n{\n\tget_random_bytes(addr, ETH_ALEN);\n\taddr[0] &= 0xfe;\t/* clear multicast bit */ /* [!hl] */\n\taddr[0] |= 0x02;\t/* set local assignment bit (IEEE802) */ /* [!hl] */\n}"
             },
             {
-              "startLine": 275,
+              "startLine": 303,
               "code": "static inline void eth_hw_addr_random(struct net_device *dev)\n{\n\tu8 addr[ETH_ALEN];\n\n\teth_random_addr(addr); /* [!hl] */\n\t__dev_addr_set(dev, addr, ETH_ALEN); /* [!hl] */\n\tdev->addr_assign_type = NET_ADDR_RANDOM;\n}"
             }
           ]
@@ -396,43 +396,43 @@
       "path": "drivers/net/ethernet/intel/ice/ice_txrx.c",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 911,
+              "startLine": 945,
               "code": "static int ice_clean_rx_irq(struct ice_rx_ring *rx_ring, int budget)\n{"
             },
             {
-              "startLine": 940,
+              "startLine": 975,
               "code": "\t\t/* get the Rx desc from Rx ring based on 'next_to_clean' */\n\t\trx_desc = ICE_RX_DESC(rx_ring, ntc);"
             },
             {
-              "startLine": 948,
+              "startLine": 984,
               "code": "\t\tstat_err_bits = BIT(ICE_RX_FLEX_DESC_STATUS0_DD_S); /* [!hl] */\n\t\tif (!ice_test_staterr(rx_desc->wb.status_error0, stat_err_bits))\n\t\t\tbreak;"
             },
             {
-              "startLine": 956,
+              "startLine": 992,
               "code": "\t\tdma_rmb();"
             },
             {
-              "startLine": 960,
-              "code": "\t\tsize = le16_to_cpu(rx_desc->wb.pkt_len) & /* [!hl] */\n\t\t\tICE_RX_FLX_DESC_PKT_LEN_M;\n\n\t\tstat_err_bits = BIT(ICE_RX_FLEX_DESC_STATUS0_RXE_S);\n\t\tif (unlikely(ice_test_staterr(rx_desc->wb.status_error0,\n\t\t\t\t\t      stat_err_bits)))\n\t\t\tsize = 0;\n\n\t\t/* retrieve a buffer from the ring */\n\t\trx_buf = &rx_ring->rx_fqes[ntc];\n\t\tlibeth_xdp_process_buff(xdp, rx_buf, size); /* [!hl] */"
+              "startLine": 1014,
+              "code": "\t\tsize = le16_to_cpu(rx_desc->wb.pkt_len) & /* [!hl] */\n\t\t\tICE_RX_FLX_DESC_PKT_LEN_M;\n\t\tif (unlikely(rxe))\n\t\t\tsize = 0;\n\n\t\t/* retrieve a buffer from the ring */\n\t\trx_buf = &rx_ring->rx_fqes[ntc];\n\t\tlibeth_xdp_process_buff(xdp, rx_buf, size); /* [!hl] */"
             },
             {
-              "startLine": 979,
+              "startLine": 1030,
               "code": "\t\txdp_verdict = ice_run_xdp(rx_ring, xdp, xdp_prog, xdp_ring, rx_desc);\n\t\tif (xdp_verdict == ICE_XDP_PASS)\n\t\t\tgoto construct_skb;"
             },
             {
-              "startLine": 991,
+              "startLine": 1042,
               "code": "construct_skb:\n\t\tskb = xdp_build_skb_from_buff(&xdp->base); /* [!hl] */"
             },
             {
-              "startLine": 1007,
+              "startLine": 1059,
               "code": "\t\t/* populate checksum, VLAN, and protocol */\n\t\tice_process_skb_fields(rx_ring, rx_desc, skb);\n\n\t\tice_trace(clean_rx_irq_indicate, rx_ring, rx_desc, skb);\n\t\t/* send completed skb up the stack */\n\t\tice_receive_skb(rx_ring, skb, vlan_tci); /* [!hl] */"
             }
           ]
@@ -443,12 +443,12 @@
       "path": "include/linux/crc32.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
               "startLine": 8,
@@ -482,20 +482,20 @@
       "path": "drivers/net/ethernet/cadence/macb_main.c",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 2335,
-              "code": "static int macb_pad_and_fcs(struct sk_buff **skb, struct net_device *ndev)"
+              "startLine": 2641,
+              "code": "static int macb_pad_and_fcs(struct sk_buff **skb, bool add_fcs)"
             },
             {
-              "startLine": 2373,
-              "code": "add_fcs:\n\t/* set FCS to packet */\n\tfcs = crc32_le(~0, (*skb)->data, (*skb)->len); /* [!hl] */\n\tfcs = ~fcs; /* [!hl] */\n\n\tskb_put_u8(*skb, fcs\t\t& 0xff);\n\tskb_put_u8(*skb, (fcs >> 8)\t& 0xff);\n\tskb_put_u8(*skb, (fcs >> 16)\t& 0xff);\n\tskb_put_u8(*skb, (fcs >> 24)\t& 0xff);\n\n\treturn 0;\n}"
+              "startLine": 2678,
+              "code": "add_fcs:\n\t/* set FCS to packet */\n\tfcs = crc32_le(~0, (*skb)->data, (*skb)->len); /* [!hl] */\n\tfcs = ~fcs; /* [!hl] */\n\n\tskb_put_u8(*skb, fcs\t\t& 0xff);\n\tskb_put_u8(*skb, (fcs >> 8)\t& 0xff);\n\tskb_put_u8(*skb, (fcs >> 16)\t& 0xff);\n\tskb_put_u8(*skb, (fcs >> 24)\t& 0xff);\n\n\treturn ETH_FCS_LEN;\n}"
             }
           ]
         }
@@ -505,23 +505,23 @@
       "path": "net/ethtool/common.c",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 16,
+              "startLine": 19,
               "code": "const char netdev_features_strings[NETDEV_FEATURE_COUNT][ETH_GSTRING_LEN] = {"
             },
             {
-              "startLine": 60,
+              "startLine": 63,
               "code": "\t[NETIF_F_RXCSUM_BIT] =           \"rx-checksum\","
             },
             {
-              "startLine": 63,
+              "startLine": 66,
               "code": "\t[NETIF_F_RXFCS_BIT] =            \"rx-fcs\", /* [!hl] */\n\t[NETIF_F_RXALL_BIT] =            \"rx-all\", /* [!hl] */"
             }
           ]
@@ -532,15 +532,15 @@
       "path": "Documentation/networking/netdev-features.rst",
       "symbol": "",
       "lang": "text",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 149,
+              "startLine": 170,
               "code": "*  rx-fcs\n\nThis requests that the NIC append the Ethernet Frame Checksum (FCS)\nto the end of the skb data.  This allows sniffers and other tools to\nread the CRC recorded by the NIC on receipt of the packet.\n\n*  rx-all\n\nThis requests that the NIC receive all possible frames, including errored\nframes (such as bad FCS, etc).  This can be helpful when sniffing a link with\nbad packets on it.  Some NICs may receive more packets if also put into normal\nPROMISC mode."
             }
           ]
@@ -551,15 +551,15 @@
       "path": "drivers/net/ethernet/intel/ice/ice_lib.c",
       "symbol": "ice_vsi_cfg_crc_strip",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 1482,
+              "startLine": 1579,
               "code": "void ice_vsi_cfg_crc_strip(struct ice_vsi *vsi, bool disable)\n{\n\tint i;\n\n\tice_for_each_rxq(vsi, i)\n\t\tif (disable)\n\t\t\tvsi->rx_rings[i]->flags |= ICE_RX_FLAGS_CRC_STRIP_DIS; /* [!hl] */\n\t\telse\n\t\t\tvsi->rx_rings[i]->flags &= ~ICE_RX_FLAGS_CRC_STRIP_DIS;\n}"
             }
           ]
@@ -570,15 +570,15 @@
       "path": "drivers/net/ethernet/intel/ice/ice_main.c",
       "symbol": "ice_down_up",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 7332,
+              "startLine": 7334,
               "code": "int ice_down_up(struct ice_vsi *vsi)\n{\n\tint ret;\n\n\t/* if DOWN already set, nothing to do */\n\tif (test_and_set_bit(ICE_VSI_DOWN, vsi->state)) /* [!hl] */\n\t\treturn 0;\n\n\tret = ice_down(vsi); /* [!hl] */\n\tif (ret)\n\t\treturn ret;\n\n\tret = ice_up(vsi); /* [!hl] */\n\tif (ret) {\n\t\tnetdev_err(vsi->netdev, \"reallocating resources failed during netdev features change, may need to reload driver\\n\");\n\t\treturn ret;\n\t}\n\n\treturn 0;\n}"
             }
           ]
@@ -589,23 +589,23 @@
       "path": "drivers/net/ethernet/intel/ice/ice_main.c",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 5221,
+              "startLine": 5164,
               "code": "static int\nice_probe(struct pci_dev *pdev, const struct pci_device_id __always_unused *ent)\n{"
             },
             {
-              "startLine": 5257,
+              "startLine": 5200,
               "code": "\terr = pcim_iomap_regions(pdev, BIT(ICE_BAR0), dev_driver_string(dev)); /* [!hl] */\n\tif (err) {\n\t\tdev_err(dev, \"BAR0 I/O map error %d\\n\", err);\n\t\treturn err;\n\t}"
             },
             {
-              "startLine": 5285,
+              "startLine": 5228,
               "code": "\thw->hw_addr = pcim_iomap_table(pdev)[ICE_BAR0]; /* [!hl] */"
             }
           ]
@@ -616,12 +616,12 @@
       "path": "drivers/net/ethernet/intel/ice/ice_osdep.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
               "startLine": 22,
@@ -635,12 +635,12 @@
       "path": "Documentation/networking/phy.rst",
       "symbol": "",
       "lang": "text",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
               "startLine": 311,
@@ -654,12 +654,12 @@
       "path": "include/uapi/linux/types.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
               "startLine": 26,
@@ -677,12 +677,12 @@
       "path": "Documentation/dev-tools/sparse.rst",
       "symbol": "",
       "lang": "text",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
               "startLine": 49,
@@ -696,15 +696,15 @@
       "path": "net/bridge/br_input.c",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 347,
+              "startLine": 354,
               "code": "static rx_handler_result_t br_handle_frame(struct sk_buff **pskb)\n{\n\tenum skb_drop_reason reason = SKB_DROP_REASON_NOT_SPECIFIED;\n\tstruct net_bridge_port *p;\n\tstruct sk_buff *skb = *pskb;\n\tconst unsigned char *dest = eth_hdr(skb)->h_dest;\n\n\tif (unlikely(skb->pkt_type == PACKET_LOOPBACK))\n\t\treturn RX_HANDLER_PASS;\n\n\tif (!is_valid_ether_addr(eth_hdr(skb)->h_source)) { /* [!hl] */\n\t\treason = SKB_DROP_REASON_MAC_INVALID_SOURCE; /* [!hl] */\n\t\tgoto drop;\n\t}"
             }
           ]
@@ -715,16 +715,16 @@
       "path": "include/net/llc_pdu.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 17,
-              "code": "/* Lengths of frame formats */\n#define LLC_PDU_LEN_I\t\t4       /* header and 2 control bytes */ /* [!hl] */\n#define LLC_PDU_LEN_S\t\t4\n#define LLC_PDU_LEN_U\t\t3       /* header and 1 control byte */ /* [!hl] */"
+              "startLine": 21,
+              "code": "/* Un-numbered PDU format (3 bytes in length) */\nstruct llc_pdu_un { /* [!hl] */\n\tu8 dsap; /* [!hl] */\n\tu8 ssap; /* [!hl] */\n\tu8 ctrl_1; /* [!hl] */\n} __packed;"
             }
           ]
         }
@@ -734,12 +734,12 @@
       "path": "include/uapi/linux/if_ether.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
               "startLine": 43,
@@ -762,15 +762,15 @@
               "code": "#define ETH_P_PPP_SES\t0x8864\t\t/* PPPoE session messages\t*/ /* [!hl] */"
             },
             {
-              "startLine": 88,
+              "startLine": 89,
               "code": "#define ETH_P_PAE\t0x888E\t\t/* Port Access Entity (IEEE 802.1X) */ /* [!hl] */"
             },
             {
-              "startLine": 93,
+              "startLine": 94,
               "code": "#define ETH_P_8021AD\t0x88A8          /* 802.1ad Service VLAN\t\t*/ /* [!hl] */"
             },
             {
-              "startLine": 97,
+              "startLine": 101,
               "code": "#define ETH_P_LLDP\t0x88CC\t\t/* Link Layer Discovery Protocol */ /* [!hl] */"
             }
           ]
@@ -781,12 +781,12 @@
       "path": "include/linux/if_vlan.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.60",
-          "commit": "f45ed76d6791cf72ff1265ee93511175bbbc2f18",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
               "startLine": 16,

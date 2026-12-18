@@ -96,7 +96,7 @@ exit_group(0)                           = ?
 
 `MAP_ANONYMOUS`는 파일을 기반으로 하지 않는 매핑을 요청하는 `mmap()` 플래그다[^6].
 
-`strace` 출력 결과를 glibc 소스와 대조하면, 형광 표지가 있는 첫 번째 `mmap()`은 동적 로더가 `libc.so.6`의 BSS에 필요한 추가 페이지를 확보하는 호출에 해당한다([`elf/dl-map-segments.h:191`](https://sourceware.org/git/?p=glibc.git;a=blob;f=elf/dl-map-segments.h;hb=c3a3a9808ad3ab4a3336836833f83288b672ccbf#l191))[^7]. 두 번째 형광 표지는 초기 스레드의 TLS를 준비하는 `mmap()` 호출을 가리킨다. 바로 다음 `arch_prctl(ARCH_SET_FS, …)` 호출은 그 영역 안의 주소를 `FS` 베이스로 설정했다([`elf/rtld.c:767`](https://sourceware.org/git/?p=glibc.git;a=blob;f=elf/rtld.c;hb=c3a3a9808ad3ab4a3336836833f83288b672ccbf#l767))[^7].
+`strace` 출력 결과를 glibc 소스와 대조하면, 형광 표지가 있는 첫 번째 `mmap()`은 동적 로더가 `libc.so.6`의 BSS에 필요한 추가 페이지를 확보하는 호출에 해당한다([`elf/dl-map-segments.h:191`](https://sourceware.org/git/?p=glibc.git;a=blob;f=elf/dl-map-segments.h;hb=fb7db2037eaa94dca387afc38781f5782e86a78e#l191))[^7]. 두 번째 형광 표지는 초기 스레드의 TLS를 준비하는 `mmap()` 호출을 가리킨다. 바로 다음 `arch_prctl(ARCH_SET_FS, …)` 호출은 그 영역 안의 주소를 `FS` 베이스로 설정했다([`elf/rtld.c:785`](https://sourceware.org/git/?p=glibc.git;a=blob;f=elf/rtld.c;hb=fb7db2037eaa94dca387afc38781f5782e86a78e#l785))[^7].
 
 두 호출 모두 이 실행에서 `fork()`에 해당하는 `clone()`보다 먼저 나왔다. 당시에는 이 두 줄을 보고 `fork()`가 자식 프로세스에 필요한 메모리를 확보하는 과정이라고 잘못 설명했다([1:30:10](https://www.youtube.com/watch?v=4DQcdEAZ8v8&t=5410s))[^4].
 
@@ -191,5 +191,5 @@ exit_group(0)                           = ?
 [^4]: ChaeHoon Leem, “[IAMROOT 23 261212-1 \_\_free\_pages 분석](https://www.youtube.com/watch?v=4DQcdEAZ8v8),” YouTube, 2026.
 [^5]: Linux kernel, [v4.6.7 commit `096998b11906dd79df5af4d688c9974342dd09f2`](https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/tree/?id=096998b11906dd79df5af4d688c9974342dd09f2), 2016.
 [^6]: Linux man-pages project, “[mmap(2)](https://man7.org/linux/man-pages/man2/mmap.2.html).”
-[^7]: GNU C Library, [glibc 2.44 commit `c3a3a9808ad3ab4a3336836833f83288b672ccbf`](https://sourceware.org/git/?p=glibc.git;a=tree;hb=c3a3a9808ad3ab4a3336836833f83288b672ccbf), 2026.
+[^7]: GNU C Library, [glibc `master` (2.44.9000) commit `fb7db2037eaa94dca387afc38781f5782e86a78e`](https://sourceware.org/git/?p=glibc.git;a=tree;hb=fb7db2037eaa94dca387afc38781f5782e86a78e), 2026.
 [^8]: GNU C Library project, “[Malloc Tunable Parameters](https://sourceware.org/glibc/manual/latest/html_node/Malloc-Tunable-Parameters.html),” *The GNU C Library Reference Manual*.

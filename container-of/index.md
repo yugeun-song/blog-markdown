@@ -203,11 +203,10 @@ $T$와 $m$은 각각 `container_of`의 `type`과 `member`이고, 절대 주소�
  * Do not use container_of() in new code.
  */
 #define container_of(ptr, type, member) ({				\
-	void *__mptr = (void *)(ptr);					\
-	static_assert(__same_type(*(ptr), ((type *)0)->member) ||	\
+	static_assert(__same_type(*(ptr), typeof_member(type, member)) || \
 		      __same_type(*(ptr), void),			\
 		      "pointer type mismatch in container_of()");	\
-	((type *)(__mptr - offsetof(type, member))); }) /* [!hl] */
+	(type *)((void *)(ptr) - offsetof(type, member)); }) /* [!hl] */
 
 /**
  * container_of_const - cast a member of a structure out to the containing
@@ -301,7 +300,9 @@ offsetof(d) = 16
 &e.d = 0x7ffd329cce20
 ```
 
-출력된 주소를 보면, 각 멤버의 주소는 `&e`에 해당 멤버의 오프셋을 더한 값이다. 컴파일러가 `e.b` 같은 멤버의 주소를 구하는 방식도 이와 같다. 오프셋에는 **멤버 앞에 들어간 패딩도 포함된다**. 위 결과에서 `b`의 오프셋이 1이 아니라 4인 것은 `char a` 뒤에 3바이트 패딩이 들어갔기 때문이다. 마지막 멤버 뒤의 패딩은 어느 멤버의 오프셋에도 들어가지 않고 `sizeof`에만 드러난다. 위 결과에서는 `d`(오프셋 16, 2바이트) 뒤에 6바이트 패딩이 붙어, 구조체 크기가 18바이트가 아니라 24바이트이다.
+출력된 주소를 보면, 각 멤버의 주소는 `&e`에 해당 멤버의 오프셋을 더한 값이다. 컴파일러가 `e.b` 같은 멤버의 주소를 구하는 방식도 이와 같다.
+
+오프셋에는 **멤버 앞에 들어간 패딩도 포함된다**. 위 결과에서 `b`의 오프셋이 1이 아니라 4인 것은 `char a` 뒤에 3바이트 패딩이 들어갔기 때문이다. 마지막 멤버 뒤의 패딩은 어느 멤버의 오프셋에도 들어가지 않고 `sizeof`에만 드러난다. 위 결과에서는 `d`(오프셋 16, 2바이트) 뒤에 6바이트 패딩이 붙어, 구조체 크기가 18바이트가 아니라 24바이트이다.
 
 ### `typeof`
 
@@ -337,7 +338,9 @@ x = 1, y = 2, *p = 1, z = 3
 
 ### `((type *)0)->member`가 컴파일되는 이유
 
-`((type *)0)->member`를 쓴다고 해서 널 포인터를 역참조하는 것은 아니다. 이 식이 타입과 오프셋을 정하는 데에만 쓰이면, **메모리에 접근하는 코드가 되지 않기 때문이다**. 정수 상수 `0`은 널 포인터 상수이고, `(type *)0`은 `type *` 타입의 널 포인터이다. `->`는 포인터가 가리키는 타입에서 멤버를 찾는다. 컴파일러는 `type`의 구조를 알고 있으므로, 포인터의 값과 관계없이 이 식의 타입을 `member`의 타입으로 정한다.
+`((type *)0)->member`를 쓴다고 해서 널 포인터를 역참조하는 것은 아니다. 인용 1의 `typeof_member(T, m)`처럼 이 식이 타입과 오프셋을 정하는 데에만 쓰이면, **메모리에 접근하는 코드가 되지 않기 때문이다**.
+
+정수 상수 `0`은 널 포인터 상수이고, `(type *)0`은 `type *` 타입의 널 포인터이다. `->`는 포인터가 가리키는 타입에서 멤버를 찾는다. 컴파일러는 `type`의 구조를 알고 있으므로, 포인터의 값과 관계없이 이 식의 타입을 `member`의 타입으로 정한다.
 
 문제는 이 식을 평가할 때만 생기는데, `typeof`는 피연산자를 평가하지 않고, `sizeof`도 마찬가지이다. 다음 예제는 같은 식을 네 가지로 써서 각각 변수에 대입한다.
 
@@ -396,7 +399,9 @@ main:
 
 인용 1의 `static_assert`는 `*ptr`의 타입이 `member`의 타입과 같은지, 또는 `ptr`이 `void *`인지만 컴파일 시점에 검사한다. 실행 시점의 검사는 없다. `container_of`는 메모리를 읽지 않고, 주소에서 상수를 빼고 타입을 바꿀 뿐이기 때문이다. 따라서 타입이 맞는 실수는 그대로 컴파일된다.
 
-예를 들어 `struct task_struct`의 자식 리스트에서 `member` 자리에 `sibling` 대신 `children`을 써도 컴파일은 된다. 두 멤버가 모두 `struct list_head`이기 때문이다. 이때는 엉뚱한 오프셋을 빼게 된다. 이 리스트에서 `member`는 `sibling`이어야 한다. 두 멤버는 함께 자식 프로세스의 리스트를 이루고, 부모의 `children`에 이어지는 노드는 각 자식의 `sibling`이기 때문이다. 인용 3은 새 프로세스를 만드는 `copy_process()`가 자식의 `sibling`을 부모의 `children`에 잇는 부분이다.
+예를 들어 `struct task_struct`의 자식 리스트에서 `member` 자리에 `sibling` 대신 `children`을 써도 컴파일은 된다. 두 멤버가 모두 `struct list_head`이기 때문이다. 이때는 엉뚱한 오프셋을 빼게 된다.
+
+이 리스트에서 `member`는 `sibling`이어야 한다. 두 멤버는 함께 자식 프로세스의 리스트를 이루고, 부모의 `children`에 이어지는 노드는 각 자식의 `sibling`이기 때문이다. 인용 3은 새 프로세스를 만드는 `copy_process()`가 자식의 `sibling`을 부모의 `children`에 잇는 부분이다.
 
 <!-- source-ref id="fork_sibling" -->
 ```c
@@ -436,7 +441,9 @@ main:
 
 멤버 사이를 오갈 때는 `container_of`로 시작 주소를 구한 뒤, `->list`처럼 멤버에 접근하는 편이 안전하다. 두 오프셋의 차이를 직접 빼면 부호 문제가 생길 수 있기 때문이다. 뒤쪽 멤버의 주소로 앞쪽 멤버를 구할 때는 차이를 바로 빼도 된다. `age`를 가리키는 포인터에서 `age`와 `list`의 오프셋 차이인 0x10을 빼면 `list`가 나온다.
 
-순서를 바꾸면 문제가 된다. `list`의 오프셋 0x100에서 `age`의 오프셋 0x110을 빼면 수학적으로 -0x10이지만, `offsetof`가 돌려주는 값은 부호 없는 `size_t`이다. 그래서 C에서 이 차이는 음수가 되지 않고 $2^{64} - \texttt{0x10}$으로 넘어간다(64비트 기준). 이 값을 포인터에서 빼는 것은 C 표준에서 정의되지 않은 동작이다. 실제 주소 계산에서는 0x10을 더한 결과가 나온다. 다이어그램 1에서 `age`보다 0x10바이트 뒤는 이미 `users[1]`의 영역이다.
+순서를 바꾸면 문제가 된다. `list`의 오프셋 0x100에서 `age`의 오프셋 0x110을 빼면 수학적으로 -0x10이지만, `offsetof`가 돌려주는 값은 부호 없는 `size_t`이다. 그래서 C에서 이 차이는 음수가 되지 않고 $2^{64} - \texttt{0x10}$으로 넘어간다(64비트 기준).
+
+이 값을 `age`의 주소에서 빼는 것은 C 표준에서 정의되지 않은 동작이다. 실제 주소 계산에서는 `list`로 가지 않고 오히려 0x10바이트 뒤로 이동한다. 다이어그램 1에서 `age`보다 0x10바이트 뒤(`+0x120`)는 이미 `users[1]`의 영역이다.
 
 ### `type`과 구조체의 깊이
 
@@ -470,7 +477,7 @@ struct platform_device {
 #define to_platform_device(x) container_of((x), struct platform_device, dev) /* [!hl] */
 ```
 
-`struct device`를 포함하는 구조체는 장치마다 다르다. PCI 장치에서는 `struct pci_dev`가 `dev` 멤버로 포함하고, `to_pci_dev()`가 `struct pci_dev`를 구한다. 두 매크로는 `member`가 모두 `dev`이고 `type`만 다르다. 어느 쪽을 쓸지는 장치의 종류를 아는 호출하는 쪽이 정한다. `struct pci_dev`는 200줄이 넘으므로, 인용 5에는 앞의 몇 줄과 `dev` 멤버, 매크로만 남기고 나머지 줄을 생략했다.
+`struct device`를 포함하는 구조체는 장치마다 다르다. PCI 장치에서는 `struct pci_dev`가 `dev` 멤버로 포함하고, `to_pci_dev()`가 `struct pci_dev`를 구한다. `to_platform_device()`는 매크로이고 `to_pci_dev()`는 인라인 함수이지만, 둘 다 `container_of()`를 호출하며 `member`가 `dev`로 같고 `type`만 다르다. 어느 쪽을 쓸지는 장치의 종류를 아는 호출하는 쪽이 정한다. `struct pci_dev`는 200줄이 넘으므로, 인용 5에는 앞의 몇 줄과 `dev` 멤버, 함수 정의만 남기고 나머지 줄을 생략했다.
 
 <!-- source-ref id="pci_dev" -->
 ```c
@@ -489,7 +496,10 @@ struct pci_dev {
 
 /* ... */
 
-#define	to_pci_dev(n) container_of(n, struct pci_dev, dev) /* [!hl] */
+static inline struct pci_dev *to_pci_dev(const struct device *dev)
+{
+	return container_of(dev, struct pci_dev, dev); /* [!hl] */
+}
 ```
 
 `member` 자리에는 `a.b`처럼 중첩된 멤버를 가리키는 식도 쓸 수 있다. `offsetof`가 이런 식도 받기 때문이다. TCP 소켓은 `struct sock`을 세 겹으로 감싼다. 다이어그램 3은 이 계층 구조를 그린 것이다. `sk`는 `struct sock`을 가리키는 포인터 변수이고, 상자 안 둘째 줄은 멤버 이름이다. 상자의 너비는 구조체의 크기에 비례한다.

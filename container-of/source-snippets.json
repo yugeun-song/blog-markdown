@@ -5,16 +5,16 @@
       "path": "include/linux/container_of.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.58",
-          "commit": "2926d88bb7fc4608fd942453d929c39e4e5ec006",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
               "startLine": 1,
-              "code": "/* SPDX-License-Identifier: GPL-2.0 */\n#ifndef _LINUX_CONTAINER_OF_H\n#define _LINUX_CONTAINER_OF_H\n\n#include <linux/build_bug.h>\n#include <linux/stddef.h>\n\n#define typeof_member(T, m)\ttypeof(((T*)0)->m)\n\n/**\n * container_of - cast a member of a structure out to the containing structure\n * @ptr:\tthe pointer to the member.\n * @type:\tthe type of the container struct this is embedded in.\n * @member:\tthe name of the member within the struct.\n *\n * WARNING: any const qualifier of @ptr is lost.\n * Do not use container_of() in new code.\n */\n#define container_of(ptr, type, member) ({\t\t\t\t\\\n\tvoid *__mptr = (void *)(ptr);\t\t\t\t\t\\\n\tstatic_assert(__same_type(*(ptr), ((type *)0)->member) ||\t\\\n\t\t      __same_type(*(ptr), void),\t\t\t\\\n\t\t      \"pointer type mismatch in container_of()\");\t\\\n\t((type *)(__mptr - offsetof(type, member))); }) /* [!hl] */\n\n/**\n * container_of_const - cast a member of a structure out to the containing\n *\t\t\tstructure and preserve the const-ness of the pointer\n * @ptr:\t\tthe pointer to the member\n * @type:\t\tthe type of the container struct this is embedded in.\n * @member:\t\tthe name of the member within the struct.\n *\n * Always prefer container_of_const() instead of container_of() in new code.\n */\n#define container_of_const(ptr, type, member)\t\t\t\t\\\n\t_Generic(ptr,\t\t\t\t\t\t\t\\\n\t\tconst typeof(*(ptr)) *: ((const type *)container_of(ptr, type, member)),\\\n\t\tdefault: ((type *)container_of(ptr, type, member))\t\\\n\t)\n\n#endif\t/* _LINUX_CONTAINER_OF_H */"
+              "code": "/* SPDX-License-Identifier: GPL-2.0 */\n#ifndef _LINUX_CONTAINER_OF_H\n#define _LINUX_CONTAINER_OF_H\n\n#include <linux/build_bug.h>\n#include <linux/stddef.h>\n\n#define typeof_member(T, m)\ttypeof(((T*)0)->m)\n\n/**\n * container_of - cast a member of a structure out to the containing structure\n * @ptr:\tthe pointer to the member.\n * @type:\tthe type of the container struct this is embedded in.\n * @member:\tthe name of the member within the struct.\n *\n * WARNING: any const qualifier of @ptr is lost.\n * Do not use container_of() in new code.\n */\n#define container_of(ptr, type, member) ({\t\t\t\t\\\n\tstatic_assert(__same_type(*(ptr), typeof_member(type, member)) || \\\n\t\t      __same_type(*(ptr), void),\t\t\t\\\n\t\t      \"pointer type mismatch in container_of()\");\t\\\n\t(type *)((void *)(ptr) - offsetof(type, member)); }) /* [!hl] */\n\n/**\n * container_of_const - cast a member of a structure out to the containing\n *\t\t\tstructure and preserve the const-ness of the pointer\n * @ptr:\t\tthe pointer to the member\n * @type:\t\tthe type of the container struct this is embedded in.\n * @member:\t\tthe name of the member within the struct.\n *\n * Always prefer container_of_const() instead of container_of() in new code.\n */\n#define container_of_const(ptr, type, member)\t\t\t\t\\\n\t_Generic(ptr,\t\t\t\t\t\t\t\\\n\t\tconst typeof(*(ptr)) *: ((const type *)container_of(ptr, type, member)),\\\n\t\tdefault: ((type *)container_of(ptr, type, member))\t\\\n\t)\n\n#endif\t/* _LINUX_CONTAINER_OF_H */"
             }
           ]
         }
@@ -24,12 +24,12 @@
       "path": "include/linux/stddef.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.58",
-          "commit": "2926d88bb7fc4608fd942453d929c39e4e5ec006",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
               "startLine": 16,
@@ -43,19 +43,19 @@
       "path": "include/linux/platform_device.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.58",
-          "commit": "2926d88bb7fc4608fd942453d929c39e4e5ec006",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 23,
+              "startLine": 25,
               "code": "struct platform_device {\n\tconst char\t*name;\n\tint\t\tid;\n\tbool\t\tid_auto;\n\tstruct device\tdev; /* [!hl] */\n\tu64\t\tplatform_dma_mask;\n\tstruct device_dma_parameters dma_parms;\n\tu32\t\tnum_resources;\n\tstruct resource\t*resource;\n\n\tconst struct platform_device_id\t*id_entry;\n\n\t/* MFD cell pointer */\n\tstruct mfd_cell *mfd_cell;\n\n\t/* arch specific additions */\n\tstruct pdev_archdata\tarchdata;\n};"
             },
             {
-              "startLine": 45,
+              "startLine": 47,
               "code": "#define to_platform_device(x) container_of((x), struct platform_device, dev) /* [!hl] */"
             }
           ]
@@ -66,28 +66,28 @@
       "path": "include/linux/pci.h",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.58",
-          "commit": "2926d88bb7fc4608fd942453d929c39e4e5ec006",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 350,
+              "startLine": 356,
               "code": "struct pci_dev {\n\tstruct list_head bus_list;\t/* Node in per-bus list */\n\tstruct pci_bus\t*bus;\t\t/* Bus this device is on */\n\tstruct pci_bus\t*subordinate;\t/* Bus this device bridges to */"
             },
             {
-              "startLine": 437,
+              "startLine": 452,
               "code": "\tstruct device\tdev;\t\t\t/* Generic device interface */ /* [!hl] */"
             },
             {
-              "startLine": 572,
+              "startLine": 604,
               "code": "};"
             },
             {
-              "startLine": 585,
-              "code": "#define\tto_pci_dev(n) container_of(n, struct pci_dev, dev) /* [!hl] */"
+              "startLine": 617,
+              "code": "static inline struct pci_dev *to_pci_dev(const struct device *dev)\n{\n\treturn container_of(dev, struct pci_dev, dev); /* [!hl] */\n}"
             }
           ]
         }
@@ -97,15 +97,15 @@
       "path": "kernel/fork.c",
       "symbol": "",
       "lang": "c",
-      "default": "6.18",
+      "default": "7.4-rc7",
       "versions": {
-        "6.18": {
-          "ref": "v6.18.58",
-          "commit": "2926d88bb7fc4608fd942453d929c39e4e5ec006",
-          "tree": "stable",
+        "7.4-rc7": {
+          "ref": "mainline",
+          "commit": "6320ee84a35854bb5d2af67975857ffad33b4b23",
+          "tree": "mainline",
           "segments": [
             {
-              "startLine": 2398,
+              "startLine": 2554,
               "code": "\t\t\tlist_add_tail(&p->sibling, &p->real_parent->children); /* [!hl] */\n\t\t\tlist_add_tail_rcu(&p->tasks, &init_task.tasks);"
             }
           ]

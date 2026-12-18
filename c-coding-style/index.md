@@ -7226,7 +7226,7 @@ end_of_line = crlf
 [^6]: LLVM Project, "[Clang Compiler User's Manual](https://clang.llvm.org/docs/UsersManual.html)."
 [^7]: Microsoft, "[/std (Specify Language Standard Version)](https://learn.microsoft.com/en-us/cpp/build/reference/std-specify-language-standard-version)," Microsoft Learn.
 [^8]: Microsoft, "[/Zc:preprocessor (Enable preprocessor conformance mode)](https://learn.microsoft.com/en-us/cpp/build/reference/zc-preprocessor)," Microsoft Learn.
-[^9]: Kitware, "[Modules/Compiler/MSVC-C.cmake](https://gitlab.kitware.com/cmake/cmake/-/blob/master/Modules/Compiler/MSVC-C.cmake)," CMake.
+[^9]: Kitware, "[Modules/Compiler/MSVC-C.cmake](https://gitlab.kitware.com/cmake/cmake/-/blob/2d10a56dba90f917177bfbe4fc728fac3aedd132/Modules/Compiler/MSVC-C.cmake)," CMake, commit `2d10a56dba90f917177bfbe4fc728fac3aedd132`.
 [^10]: Microsoft, "[Slim Reader/Writer (SRW) Locks](https://learn.microsoft.com/en-us/windows/win32/sync/slim-reader-writer--srw--locks)," Microsoft Learn.
 [^11]: Microsoft, "[InterlockedIncrement function](https://learn.microsoft.com/en-us/windows/win32/api/winnt/nf-winnt-interlockedincrement)," Microsoft Learn.
 [^12]: ISO/IEC JTC1/SC22/WG14, "[ISO/IEC 9899:2011 (C11), Draft N1570](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf)," 2011.
@@ -7239,7 +7239,7 @@ end_of_line = crlf
 [^19]: Linux man-pages, "[feature_test_macros(7)](https://man7.org/linux/man-pages/man7/feature_test_macros.7.html)."
 [^20]: Microsoft, "[Using the Windows Headers](https://learn.microsoft.com/en-us/windows/win32/winprog/using-the-windows-headers)," Microsoft Learn.
 [^21]: Free Software Foundation, "[GNU Readline Library: Custom Functions](https://tiswww.cwru.edu/php/chet/readline/readline.html#Custom-Functions)."
-[^22]: GNU C Library, "[sysdeps/gnu/net/if.h](https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/gnu/net/if.h;hb=HEAD)."
+[^22]: GNU C Library, "[sysdeps/gnu/net/if.h](https://sourceware.org/git/?p=glibc.git;a=blob;f=sysdeps/gnu/net/if.h;hb=fb7db2037eaa94dca387afc38781f5782e86a78e)," `master` (2.44.9000), commit `fb7db2037eaa94dca387afc38781f5782e86a78e`.
 [^23]: Microsoft, "[Module 1. Your First Windows Program](https://learn.microsoft.com/en-us/windows/win32/learnwin32/your-first-windows-program)," Microsoft Learn.
 [^24]: Free Software Foundation, "[GNU Coding Standards: Naming Variables, Functions, and Files](https://www.gnu.org/prep/standards/html_node/Names.html)."
 [^25]: Doxygen, "[Documenting the code](https://www.doxygen.nl/manual/docblocks.html)," Doxygen Manual.
