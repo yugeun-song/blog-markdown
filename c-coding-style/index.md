@@ -890,7 +890,7 @@ static void print_temperature(double celsius)
 
 모든 파일은 개행 문자로 끝난다.
 
-C 소스 파일에는 C 표준이 이를 요구한다. 기본 표준인 C99의 [§5.1.1.2 ¶1](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=22), translation phase 2에 다음 문장이 있다[^17].
+C 소스 파일에는 C 표준이 이를 요구한다. C99의 [§5.1.1.2 ¶1](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1256.pdf#page=22), translation phase 2에 다음 문장이 있다[^17].
 
 > A source file that is not empty shall end in a new-line character, which shall not be immediately preceded by a backslash character before any such splicing takes place.
 
@@ -6998,7 +6998,7 @@ clang-format의 기본 동작이 이 문서의 규칙과 어긋나면, clang-for
 - `BracedInitializerIndentWidth: 4`: 중첩된 중괄호 초기화의 원소를 한 단계 들여쓴다([5.11절](#중괄호를-이용한-초기화)). 이 설정이 없으면 `ContinuationIndentWidth: 0` 때문에 원소가 들여쓰이지 않는다.
 - `BreakBeforeBraces: Custom`과 [`BraceWrapping`](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#bracewrapping)의 `AfterFunction: true`: 함수 본문의 여는 중괄호만 새 줄에 둔다([5.6절](#함수-중괄호), [5.7절](#제어문과-반복문-중괄호))[^30].
 - [`InsertBraces`](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#insertbraces)`: true`: 제어문과 반복문의 본문을 중괄호로 감싼다([5.8절](#중괄호-생략-금지))[^30].
-- [`AllowShortFunctionsOnASingleLine`](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#allowshortfunctionsonasingleline)의 `Empty: false`, `Inline: false`, `Other: false`: 짧은 함수의 본문을 한 줄로 합치지 않는다([5.6절](#함수-중괄호))[^30].
+- [`AllowShortFunctionsOnASingleLine`](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#allowshortfunctionsonasingleline)`: None`: 짧은 함수의 본문을 한 줄로 합치지 않는다([5.6절](#함수-중괄호))[^30].
 - [`AllowShortEnumsOnASingleLine`](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#allowshortenumsonasingleline)`: false`: enum의 원소를 한 줄로 합치지 않는다([5.11절](#중괄호를-이용한-초기화))[^30].
 - `Cpp11BracedListStyle: Block`: 중괄호 초기화 목록의 안쪽에 공백을 둔다([5.11절](#중괄호를-이용한-초기화)).
 - [`AlignTrailingComments`](https://clang.llvm.org/docs/ClangFormatStyleOptions.html#aligntrailingcomments)의 `Kind: Never`: 줄 끝 주석을 열에 맞추지 않는다([5.18절](#정렬))[^30].
@@ -7045,10 +7045,7 @@ BreakBeforeBraces: Custom
 BraceWrapping:
     AfterFunction: true
 InsertBraces: true
-AllowShortFunctionsOnASingleLine:
-    Empty: false
-    Inline: false
-    Other: false
+AllowShortFunctionsOnASingleLine: None
 AllowShortEnumsOnASingleLine: false
 Cpp11BracedListStyle: Block
 AlignTrailingComments:
